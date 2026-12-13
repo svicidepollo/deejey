@@ -1,7 +1,13 @@
-# Deejey
+<p align="center">
+  <img src="packages/webui/public/favicon.svg" alt="Deejey icon" width="128" height="128" />
+</p>
 
-A self-hosted music downloader, library manager and player with an Apple Music–style interface.
-Deejey is built on [deemix](https://github.com/bambanah/deemix), and adds a library manager and a full player.
+<h1 align="center">Deejey</h1>
+
+<p align="center">
+  A self-hosted music downloader, library manager and player with an Apple Music–style interface.<br />
+  Deejey is built on <a href="https://github.com/bambanah/deemix">deemix</a>, and adds a library manager and a full player.
+</p>
 
 ## What Deejey adds to deemix
 
