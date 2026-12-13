@@ -1,6 +1,10 @@
+import { pinia } from "@/stores";
+import { useAuthStore } from "@/stores/auth";
 import { useEqStore } from "@/stores/eq";
+import { useMeStore } from "@/stores/me";
 import { engine } from "@/utils/audio-engine";
 import {
+	apiUrl,
 	deezerCoverSize,
 	getJson,
 	libraryCoverUrl,
@@ -62,7 +66,30 @@ interface PlayerState {
 	lyricsLoading: boolean;
 }
 
-const STORAGE_KEY = "deejey-player";
+/** Each account keeps its own queue on a shared browser */
+function storageKey() {
+	const user = useAuthStore(pinia).user;
+	if (!user) return "deejey-player";
+	const key = `deejey-player:${user.id}`;
+	// One-time move of the pre-accounts queue to the master account
+	const legacy = localStorage.getItem("deejey-player");
+	if (legacy !== null) {
+		if (user.role === "master" && localStorage.getItem(key) === null) localStorage.setItem(key, legacy);
+		localStorage.removeItem("deejey-player");
+	}
+	return key;
+}
+
+/* ----- listening stats (per track) ----- */
+let listenTrack: PlayerTrack | null = null;
+let listenDuration = 0;
+let listened = 0;
+let lastPos = 0;
+let reported = false;
+let lastResumeSave = 0;
+
+const playThreshold = (t: PlayerTrack, duration: number) =>
+	Math.min(30, Math.max(8, (duration || t.duration || 60) * 0.5));
 
 /* ---------- track builders ---------- */
 
@@ -122,12 +149,13 @@ export function fromDeezerTrack(t: any, ownedLibId?: string, albumFallback?: any
 			duration: Number(t.duration ?? t.DURATION) || undefined,
 		};
 	}
-	if (!preview) return null;
+	if (!preview && !/^\d+$/.test(id)) return null;
 	return {
 		...base,
 		key: `dz:${id}`,
 		kind: "preview",
-		src: previewUrl(preview),
+		// Deezer preview links expire, so look them up by track id when played
+		src: /^\d+$/.test(id) ? apiUrl(`preview/track/${id}`) : previewUrl(preview),
 		duration: 30,
 	};
 }
@@ -136,7 +164,15 @@ export function fromDeezerTrack(t: any, ownedLibId?: string, albumFallback?: any
 
 function loadPersisted(): Partial<PlayerState> {
 	try {
-		return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
+		const saved = JSON.parse(localStorage.getItem(storageKey()) ?? "{}");
+		// Old saved previews pointed at expiring Deezer links: switch them to the by-id route
+		if (Array.isArray(saved.queue))
+			saved.queue = saved.queue.map((t: PlayerTrack) =>
+				t.kind === "preview" && t.deezerId && /^\d+$/.test(t.deezerId)
+					? { ...t, src: apiUrl(`preview/track/${t.deezerId}`) }
+					: t
+			);
+		return saved;
 	} catch {
 		return {};
 	}
@@ -219,6 +255,7 @@ export const usePlayerStore = defineStore("player", {
 				this.isPlaying = false;
 				this.currentTime = a.currentTime;
 				this.persist();
+				this.saveResume();
 			});
 			a.addEventListener("waiting", () => (this.isLoading = true));
 			a.addEventListener("playing", () => (this.isLoading = false));
@@ -235,8 +272,12 @@ export const usePlayerStore = defineStore("player", {
 			});
 			a.addEventListener("timeupdate", () => {
 				if (!this.isPlaying) this.currentTime = a.currentTime;
+				this.trackListening(a.currentTime);
 			});
-			a.addEventListener("ended", () => this.onEnded());
+			a.addEventListener("ended", () => {
+				this.finishListening(true);
+				this.onEnded();
+			});
 			a.addEventListener("error", () => {
 				this.isLoading = false;
 				if (this.current && a.src) {
@@ -264,12 +305,62 @@ export const usePlayerStore = defineStore("player", {
 				this.currentTime = resumeAt ?? 0;
 				this.duration = this.current.duration ?? 0;
 			}
-			window.addEventListener("beforeunload", () => this.persist());
+			// pagehide also fires on phones, where beforeunload often doesn't
+			const leaving = () => {
+				this.persist();
+				this.saveResume(true);
+			};
+			window.addEventListener("beforeunload", leaving);
+			window.addEventListener("pagehide", leaving);
+			document.addEventListener("visibilitychange", () => {
+				if (document.visibilityState === "hidden") leaving();
+			});
+		},
+
+		/* ----- per-account listening history ----- */
+
+		/** Adds up real listening time (seeking doesn't count) and reports a play once it's meaningful */
+		trackListening(pos: number) {
+			const t = this.current;
+			if (!t) return;
+			if (listenTrack?.key !== t.key) {
+				listenTrack = t;
+				listened = 0;
+				reported = false;
+				lastPos = pos;
+				return;
+			}
+			listenDuration = this.duration;
+			const delta = pos - lastPos;
+			lastPos = pos;
+			if (!this.isPlaying || delta <= 0 || delta > 2) return;
+			listened += delta;
+			if (!reported && listened >= playThreshold(t, this.duration)) {
+				reported = true;
+				useMeStore(pinia).recordPlay(t, listened, false);
+			}
+			if (Date.now() - lastResumeSave > 20_000) this.saveResume();
+		},
+		/** Called when a song ends or is replaced by another one */
+		finishListening(completed: boolean) {
+			const t = listenTrack;
+			if (!t) return;
+			if (reported || listened >= playThreshold(t, listenDuration))
+				useMeStore(pinia).recordPlay(t, listened, completed);
+			listenTrack = null;
+			listened = 0;
+			reported = false;
+		},
+		saveResume(beacon = false) {
+			const t = this.current;
+			if (!t || !useAuthStore(pinia).user) return;
+			lastResumeSave = Date.now();
+			useMeStore(pinia).saveResume(t, engine.audio.currentTime || this.currentTime, beacon);
 		},
 
 		persist() {
 			localStorage.setItem(
-				STORAGE_KEY,
+				storageKey(),
 				JSON.stringify({
 					queue: this.queue.slice(0, 500),
 					index: this.index,
@@ -312,6 +403,19 @@ export const usePlayerStore = defineStore("player", {
 				this.queue = list;
 			}
 			this.loadIndex(start, true);
+		},
+
+		/** "Continue playing": start a song at a saved position */
+		resumeTrack(track: PlayerTrack, position: number) {
+			if (this.current?.key === track.key) {
+				if (!this.isPlaying) {
+					if (Math.abs(engine.audio.currentTime - position) > 3) this.seek(position);
+					this.play();
+				}
+				return;
+			}
+			resumeAt = position > 5 ? position : null;
+			this.playTracks([track]);
 		},
 
 		playTrack(track: PlayerTrack | null) {
@@ -388,6 +492,7 @@ export const usePlayerStore = defineStore("player", {
 		loadIndex(i: number, autoplay: boolean) {
 			const track = this.queue[i];
 			if (!track) return;
+			if (listenTrack && listenTrack.key !== track.key) this.finishListening(false);
 			engine.ensureGraph();
 			this.index = i;
 			this.currentTime = 0;

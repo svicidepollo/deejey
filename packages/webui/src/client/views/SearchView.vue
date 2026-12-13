@@ -18,6 +18,7 @@ import { useMainSearch } from "@/use/main-search";
 import { useSearch } from "@/use/search";
 import { sendAddToQueue } from "@/utils/downloads";
 import { uniqWith } from "lodash-es";
+import { useMeStore } from "@/stores/me";
 import { computed, onMounted, reactive, ref, watch, watchEffect } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
@@ -160,6 +161,8 @@ if (isMainSearchCached.value && !isNewSearch.value) {
 if (searchedTerm.value && (!isMainSearchCached.value || isNewSearch.value)) {
 	performMainSearch(searchedTerm.value);
 	isSearching.value = true;
+	// remembered per account for Browse → Recent Searches
+	useMeStore().addSearch(String(searchedTerm.value));
 }
 
 function handleMainSearch(newValue) {

@@ -2,7 +2,9 @@ import { configFolder, DeemixApp } from "@/deemixApp.js";
 import { registerAuth, userForUpgrade } from "@/auth/index.js";
 import { UserStore } from "@/auth/users.js";
 import { Library } from "@/library/library.js";
-import { registerLibraryApis } from "@/library/routes.js";
+import { proxyAudio, registerLibraryApis } from "@/library/routes.js";
+import { registerUserDataApis } from "@/userdata/routes.js";
+import { UserDataStore } from "@/userdata/store.js";
 import { logger, removeOldLogs } from "@/helpers/logger.js";
 import { loadLoginCredentials } from "@/helpers/loginStorage.js";
 import cookieParser from "cookie-parser";
@@ -85,7 +87,8 @@ listener.send = (key: string, data?: any) => {
 // private-network proxies so cookies get the Secure flag on HTTPS and IPs are logged right.
 app.set("trust proxy", env("TRUST_PROXY") ?? "loopback, linklocal, uniquelocal");
 app.disable("x-powered-by");
-app.use(express.json());
+// Playlists can hold thousands of songs, so allow bigger JSON bodies than the 100 KB default
+app.use(express.json({ limit: "5mb" }));
 app.use(express.urlencoded({ extended: false }));
 app.use(cookieParser());
 app.use(
@@ -106,6 +109,7 @@ if (process.env.NODE_ENV === "development") {
 
 /* === Sign-in wall (Deejey accounts) — must come before every other API === */
 const users = new UserStore(configFolder);
+const userData = new UserDataStore(configFolder);
 registerAuth(app, users, {
 	onSessionsRevoked: (userId) => {
 		// Drop live connections of a deleted account / changed password
@@ -113,14 +117,22 @@ registerAuth(app, users, {
 			if ((client as any).deejeyUserId === userId) client.close(4001, "Signed out");
 		});
 	},
+	onUserDeleted: (userId) => userData.remove(userId),
 });
+for (const sig of ["SIGINT", "SIGTERM"] as const) {
+	process.once(sig, () => {
+		userData.flushAll();
+		process.exit(0);
+	});
+}
 
 /* === Routes === */
 app.use("/", indexRouter);
 
 /* === APIs === */
 registerApis(app);
-registerLibraryApis(app, library);
+registerLibraryApis(app, library, { onTracksDeleted: (ids) => userData.forgetLibraryTracks(new Set(ids)) });
+registerUserDataApis(app, userData, library, proxyAudio);
 
 /* === Config === */
 app.set("port", serverPort);

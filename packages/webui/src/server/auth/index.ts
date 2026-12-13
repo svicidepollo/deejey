@@ -10,8 +10,12 @@ const api = (path: string) => `*/api${path}`;
 /** API calls that work without being signed in */
 const PUBLIC_API = /\/api\/auth\/(status|login|setup)\/?$/;
 const API_PATH = /\/api(\/|$)/;
-/** Deezer login and server-wide download settings: master account only */
-const MASTER_ONLY_API = /\/api\/(loginArl|logout|changeAccount|saveSettings)\/?$/;
+/**
+ * Master account only: Deezer login, server-wide download settings, and the
+ * connected Deezer account's own favourites/playlists (they belong to the master).
+ */
+const MASTER_ONLY_API =
+	/\/api\/(loginArl|logout|changeAccount|saveSettings|getUserTracks|getUserAlbums|getUserArtists|getUserPlaylists|getUserFavorites)\/?$/;
 
 /* ----- simple brute-force protection: 8 failures per IP+username → 15 min lock ----- */
 const MAX_FAILURES = 8;
@@ -82,6 +86,8 @@ function requireMaster(req: Request, res: Response, next: NextFunction) {
 export interface AuthHooks {
 	/** Called when an account is deleted or its password changes (drop its live connections) */
 	onSessionsRevoked?: (userId: string) => void;
+	/** Called after an account is deleted (remove its playlists and history) */
+	onUserDeleted?: (userId: string) => void;
 }
 
 /**
@@ -192,6 +198,7 @@ export function registerAuth(app: Application, users: UserStore, hooks: AuthHook
 			if (id === currentUser(req)!.id) throw new AuthError("You can't delete your own account", 403);
 			users.remove(id);
 			hooks.onSessionsRevoked?.(id);
+			hooks.onUserDeleted?.(id);
 			res.send({ ok: true });
 		} catch (e) {
 			sendError(res, e);

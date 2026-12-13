@@ -123,13 +123,8 @@ document.addEventListener("paste", (pasteEvent: ClipboardEvent) => {
 	if (!pastedText) return;
 
 	if (isValidURL(pastedText)) {
-		if (router.currentRoute.value.name === "Link Analyzer") {
-			socket.emit("analyzeLink", pastedText);
-		} else {
-			if (pastedText.includes("\n"))
-				pastedText = pastedText.replace(/\n/g, ";");
-			sendAddToQueue(pastedText);
-		}
+		if (pastedText.includes("\n")) pastedText = pastedText.replace(/\n/g, ";");
+		sendAddToQueue(pastedText);
 	} else {
 		const searchbar: HTMLInputElement | null =
 			document.querySelector("#searchbar");

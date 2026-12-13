@@ -3,6 +3,7 @@ import DjArtwork from "@/components/player/DjArtwork.vue";
 import DjIcon from "@/components/player/DjIcon.vue";
 import DjSlider from "@/components/player/DjSlider.vue";
 import { useEqStore } from "@/stores/eq";
+import { useMeStore } from "@/stores/me";
 import { usePlayerStore } from "@/stores/player";
 import { formatTime } from "@/utils/format";
 import { computed } from "vue";
@@ -10,6 +11,7 @@ import { useRouter } from "vue-router";
 
 const player = usePlayerStore();
 const eq = useEqStore();
+const me = useMeStore();
 const router = useRouter();
 
 const cur = computed(() => player.current);
@@ -102,6 +104,19 @@ function goToAlbum() {
 		</div>
 
 		<div class="dj-playerbar__right">
+			<template v-if="cur">
+				<button
+					class="dj-iconbtn dj-iconbtn--sm"
+					:class="{ 'is-active': me.isLoved(cur.key) }"
+					:title="me.isLoved(cur.key) ? 'Remove from Loved Songs' : 'Love'"
+					@click="me.toggleLove(cur)"
+				>
+					<i class="material-icons" style="font-size: 19px">{{ me.isLoved(cur.key) ? "favorite" : "favorite_border" }}</i>
+				</button>
+				<button class="dj-iconbtn dj-iconbtn--sm" title="Add to Playlist" @click="me.openPicker([cur])">
+					<i class="material-icons" style="font-size: 20px">playlist_add</i>
+				</button>
+			</template>
 			<div class="dj-volume">
 				<button class="dj-iconbtn dj-iconbtn--sm" title="Mute" @click="player.toggleMute()">
 					<DjIcon :name="volumeIcon" :size="18" />
@@ -351,20 +366,9 @@ function goToAlbum() {
 		grid-template-columns: auto minmax(200px, 1fr) auto;
 	}
 }
+/* phones use the mini-player above the tab bar instead (TheMobileNav) */
 @media (max-width: 767px) {
 	.dj-playerbar {
-		grid-template-columns: 1fr auto;
-		padding: 0 10px;
-		gap: 8px;
-	}
-	.dj-playerbar__transport .dj-iconbtn--sm,
-	.dj-volume {
-		display: none;
-	}
-	.dj-playerbar__transport {
-		order: 2;
-	}
-	.dj-playerbar__right {
 		display: none;
 	}
 }

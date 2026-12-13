@@ -3,11 +3,13 @@ import DjArtwork from "@/components/player/DjArtwork.vue";
 import DjIcon from "@/components/player/DjIcon.vue";
 import DjLyrics from "@/components/player/DjLyrics.vue";
 import DjSlider from "@/components/player/DjSlider.vue";
+import { useMeStore } from "@/stores/me";
 import { usePlayerStore } from "@/stores/player";
 import { formatTime } from "@/utils/format";
 import { computed, ref } from "vue";
 
 const player = usePlayerStore();
+const me = useMeStore();
 const showLyrics = ref(localStorage.getItem("deejey-np-lyrics") !== "false");
 const cur = computed(() => player.current);
 const bg = computed(() => cur.value?.coverLarge ?? cur.value?.cover ?? "");
@@ -15,6 +17,10 @@ const bg = computed(() => cur.value?.coverLarge ?? cur.value?.cover ?? "");
 function toggleLyrics() {
 	showLyrics.value = !showLyrics.value;
 	localStorage.setItem("deejey-np-lyrics", String(showLyrics.value));
+}
+function openQueue() {
+	player.openNowPlaying(false);
+	if (player.sidePanel !== "queue") player.toggleSidePanel("queue");
 }
 </script>
 
@@ -86,6 +92,23 @@ function toggleLyrics() {
 						<DjIcon name="volume" :size="16" />
 					</div>
 					<div class="dj-np__extras">
+						<button
+							class="dj-npbtn dj-npbtn--sm"
+							:class="{ on: me.isLoved(cur.key) }"
+							:title="me.isLoved(cur.key) ? 'Remove from Loved Songs' : 'Love'"
+							@click="me.toggleLove(cur)"
+						>
+							<i class="material-icons" style="font-size: 21px">{{ me.isLoved(cur.key) ? "favorite" : "favorite_border" }}</i>
+						</button>
+						<button class="dj-npbtn dj-npbtn--sm" title="Add to Playlist" @click="me.openPicker([cur])">
+							<i class="material-icons" style="font-size: 22px">playlist_add</i>
+						</button>
+						<button class="dj-npbtn dj-npbtn--sm" title="Playing Next" @click="openQueue">
+							<DjIcon name="queue" :size="20" />
+						</button>
+						<button class="dj-npbtn dj-npbtn--sm" title="More" @click="me.openMenu(cur)">
+							<DjIcon name="more" :size="20" />
+						</button>
 						<button class="dj-npbtn dj-npbtn--sm" :class="{ on: showLyrics }" title="Lyrics" @click="toggleLyrics">
 							<DjIcon name="lyrics" :size="20" />
 						</button>
@@ -322,6 +345,43 @@ function toggleLyrics() {
 	}
 	.dj-np__right {
 		height: 60vh;
+	}
+}
+@media (max-width: 767px) {
+	.dj-np {
+		height: 100dvh;
+	}
+	.dj-np__close {
+		top: calc(10px + env(safe-area-inset-top, 0px));
+	}
+	.dj-np__layout {
+		padding: calc(52px + env(safe-area-inset-top, 0px)) 22px calc(20px + env(safe-area-inset-bottom, 0px));
+		align-items: start;
+	}
+	.dj-np__left {
+		max-width: min(420px, 100%);
+		gap: 14px;
+	}
+	.dj-np__art {
+		width: min(100%, 46vh);
+		align-self: center;
+	}
+	.dj-np__text h2 {
+		font-size: 20px;
+	}
+	.dj-np__text p {
+		font-size: 15px;
+	}
+	/* phones control volume with their own buttons (and iOS ignores page volume) */
+	.dj-np__volume {
+		display: none;
+	}
+	.dj-np__extras {
+		gap: 10px;
+		justify-content: space-between;
+	}
+	.dj-np__right {
+		height: 55vh;
 	}
 }
 </style>

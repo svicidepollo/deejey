@@ -11,11 +11,15 @@ import TheEqualizer from "@/components/player/TheEqualizer.vue";
 import TheNowPlaying from "@/components/player/TheNowPlaying.vue";
 import ThePlayerBar from "@/components/player/ThePlayerBar.vue";
 import TheSidePanel from "@/components/player/TheSidePanel.vue";
+import TheAddToPlaylist from "@/components/music/TheAddToPlaylist.vue";
+import TheTrackMenu from "@/components/music/TheTrackMenu.vue";
 import TheContent from "@/components/TheContent.vue";
+import TheMobileNav from "@/components/TheMobileNav.vue";
 import TheSidebar from "@/components/TheSidebar.vue";
 import { pinia } from "@/stores";
 import { useAppInfoStore } from "@/stores/appInfo";
 import { useLibraryStore } from "@/stores/library";
+import { useMeStore } from "@/stores/me";
 import { usePlayerStore } from "@/stores/player";
 import { registerPlayerShortcuts } from "@/utils/shortcuts";
 import { socket } from "@/utils/socket";
@@ -25,6 +29,7 @@ const appInfoStore = useAppInfoStore(pinia);
 const player = usePlayerStore(pinia);
 const library = useLibraryStore(pinia);
 
+const logoUrl = "favicon.svg"; // relative to <base>, so it works behind a reverse-proxy subfolder
 const isSocketConnected = ref(false);
 const loadingText = ref("Connecting to local server...");
 
@@ -34,6 +39,8 @@ function toggleMobileSidebar() {
 
 player.init();
 registerPlayerShortcuts(player);
+// this account's playlists, loved songs and history
+useMeStore(pinia).load();
 
 onMounted(() => {
 	isSocketConnected.value = socket.readyState === WebSocket.OPEN;
@@ -52,7 +59,7 @@ onMounted(() => {
 </script>
 
 <template>
-	<div id="app">
+	<div id="app" :class="{ 'has-mini': !!player.current }">
 		<div class="app-container">
 			<TheSidebar />
 
@@ -66,7 +73,12 @@ onMounted(() => {
 							<rect x="3" y="17" width="18" height="2" rx="1" />
 						</svg>
 					</button>
-					<span class="mobile-title">Deejey</span>
+					<router-link :to="{ name: 'Home' }" class="mobile-title">
+						<img :src="logoUrl" alt="" width="22" height="22" />Deejey
+					</router-link>
+					<router-link :to="{ name: 'Charts' }" class="hamburger-btn mobile-search" aria-label="Search">
+						<i class="material-icons">search</i>
+					</router-link>
 				</div>
 				<div class="dj-body">
 					<div class="content-container">
@@ -79,6 +91,7 @@ onMounted(() => {
 
 			<TheDownloadBar />
 		</div>
+		<TheMobileNav />
 
 		<BaseLoadingPlaceholder
 			:text="loadingText"
@@ -93,6 +106,8 @@ onMounted(() => {
 
 		<TheContextMenu />
 		<TheTrackInfo />
+		<TheTrackMenu />
+		<TheAddToPlaylist />
 		<TheConfirmDialog />
 	</div>
 </template>
@@ -136,8 +151,20 @@ onMounted(() => {
 	border-bottom: 1px solid var(--hairline);
 }
 .mobile-title {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex: 1;
 	font-weight: 700;
 	font-size: 17px;
+	color: var(--text-primary) !important;
+	text-decoration: none;
+}
+.mobile-search {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--text-primary) !important;
 }
 
 .hamburger-btn {
@@ -160,9 +187,21 @@ onMounted(() => {
 @media (max-width: 767px) {
 	.mobile-header {
 		display: flex;
+		padding-top: calc(6px + env(safe-area-inset-top, 0px));
+		background: var(--playerbar-bg);
 	}
+	/* room for the tab bar (54px) and, when something is loaded, the mini-player (60px) */
 	.content-container {
-		padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+		padding-bottom: calc(70px + env(safe-area-inset-bottom, 0px));
+	}
+	.has-mini .content-container {
+		padding-bottom: calc(130px + env(safe-area-inset-bottom, 0px));
+	}
+	.dj-fab {
+		bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+	}
+	.has-mini .dj-fab {
+		bottom: calc(126px + env(safe-area-inset-bottom, 0px));
 	}
 }
 </style>

@@ -14,7 +14,43 @@ const COVER_CACHE_MAX = 300;
 
 const PREVIEW_HOSTS = [/(^|\.)dzcdn\.net$/i, /(^|\.)deezer\.com$/i, /^p\.scdn\.co$/i];
 
-export function registerLibraryApis(app: Application, library: Library) {
+/** Streams a Deezer preview through this server (same origin, so the equalizer can process it) */
+export function proxyAudio(rawUrl: string, req: Request, res: Response) {
+	let url: URL;
+	try {
+		url = new URL(rawUrl);
+	} catch {
+		return res.status(400).end();
+	}
+	if (url.protocol !== "https:" && url.protocol !== "http:") return res.status(400).end();
+	if (!PREVIEW_HOSTS.some((re) => re.test(url.hostname))) return res.status(403).end();
+
+	const headers: Record<string, string> = {};
+	if (req.headers.range) headers.range = String(req.headers.range);
+	const upstream = got.stream(url.toString(), { headers, throwHttpErrors: false, retry: { limit: 1 } });
+	upstream.on("response", (r) => {
+		res.status(r.statusCode ?? 200);
+		for (const h of ["content-type", "content-length", "content-range", "accept-ranges"]) {
+			if (r.headers[h]) res.setHeader(h, r.headers[h] as string);
+		}
+		// Safari needs to know it can seek (it asks for byte ranges)
+		if (!r.headers["accept-ranges"]) res.setHeader("accept-ranges", "bytes");
+		res.setHeader("Cache-Control", "private, max-age=600");
+	});
+	upstream.on("error", (e) => {
+		logger.warn(`Preview proxy error: ${e.message}`);
+		if (!res.headersSent) res.status(502);
+		res.end();
+	});
+	req.on("close", () => upstream.destroy());
+	upstream.pipe(res);
+}
+
+export function registerLibraryApis(
+	app: Application,
+	library: Library,
+	hooks: { onTracksDeleted?: (ids: string[]) => void } = {}
+) {
 	const deemix = () => app.get("deemix");
 
 	/* ----- library overview / config ----- */
@@ -93,7 +129,9 @@ export function registerLibraryApis(app: Application, library: Library) {
 		const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(String).slice(0, 5000) : [];
 		if (!ids.length) return res.status(400).send({ error: "Nothing to delete" });
 		logger.info(`Library: ${user!.username} is deleting ${ids.length} file(s)`);
-		res.send(await library.deleteTracks(ids));
+		const result = await library.deleteTracks(ids);
+		if (result.deleted.length) hooks.onTracksDeleted?.(result.deleted);
+		res.send(result);
 	});
 
 	/* ----- ownership matching ----- */
@@ -141,34 +179,7 @@ export function registerLibraryApis(app: Application, library: Library) {
 
 	/* ----- Deezer preview proxy (same-origin so the equalizer can process it) ----- */
 
-	app.get(api("/preview"), async (req, res) => {
-		let url: URL;
-		try {
-			url = new URL(String(req.query.url));
-		} catch {
-			return res.status(400).end();
-		}
-		if (url.protocol !== "https:" && url.protocol !== "http:") return res.status(400).end();
-		if (!PREVIEW_HOSTS.some((re) => re.test(url.hostname))) return res.status(403).end();
-
-		const headers: Record<string, string> = {};
-		if (req.headers.range) headers.range = String(req.headers.range);
-		const upstream = got.stream(url.toString(), { headers, throwHttpErrors: false, retry: { limit: 1 } });
-		upstream.on("response", (r) => {
-			res.status(r.statusCode ?? 200);
-			for (const h of ["content-type", "content-length", "content-range", "accept-ranges"]) {
-				if (r.headers[h]) res.setHeader(h, r.headers[h] as string);
-			}
-			res.setHeader("Cache-Control", "public, max-age=3600");
-		});
-		upstream.on("error", (e) => {
-			logger.warn(`Preview proxy error: ${e.message}`);
-			if (!res.headersSent) res.status(502);
-			res.end();
-		});
-		req.on("close", () => upstream.destroy());
-		upstream.pipe(res);
-	});
+	app.get(api("/preview"), (req, res) => proxyAudio(String(req.query.url), req, res));
 
 	/* ----- lyrics ----- */
 

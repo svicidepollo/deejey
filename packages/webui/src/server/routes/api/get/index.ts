@@ -1,5 +1,4 @@
 import connect from "./connect.js";
-import analyzeLink from "./analyzeLink.js";
 import getHome from "./getHome.js";
 import getCharts from "./getCharts.js";
 import mainSearch from "./mainSearch.js";
@@ -22,7 +21,6 @@ import checkForUpdates from "./checkForUpdates.js";
 export default [
 	connect,
 	albumSearch,
-	analyzeLink,
 	getHome,
 	getCharts,
 	getChartTracks,

@@ -10,7 +10,7 @@ import {
 
 // Pages
 import About from "@/views/AboutView.vue";
-import Charts from "@/views/ChartsView.vue";
+import Browse from "@/views/BrowseView.vue";
 import Errors from "@/views/ErrorsView.vue";
 import Favorites from "@/views/FavoritesView.vue";
 import Home from "@/views/HomeView.vue";
@@ -21,7 +21,6 @@ import Tracklist from "@/views/TracklistView.vue";
 const Search = () => import("@/views/SearchView.vue");
 const Settings = () => import("@/views/SettingsPage.vue");
 const Artist = () => import("@/views/ArtistView.vue");
-const LinkAnalyzer = () => import("@/views/LinkAnalyzer.vue");
 const LibrarySongs = () => import("@/views/library/LibrarySongs.vue");
 const LibraryAlbums = () => import("@/views/library/LibraryAlbums.vue");
 const LibraryArtists = () => import("@/views/library/LibraryArtists.vue");
@@ -30,6 +29,10 @@ const LibraryArtist = () => import("@/views/library/LibraryArtist.vue");
 const LibrarySettings = () => import("@/views/library/LibrarySettings.vue");
 const LibraryDuplicates = () => import("@/views/library/LibraryDuplicates.vue");
 const AccountsView = () => import("@/views/AccountsView.vue");
+const Genre = () => import("@/views/GenreView.vue");
+const MyPlaylists = () => import("@/views/me/PlaylistsView.vue");
+const MyPlaylist = () => import("@/views/me/PlaylistView.vue");
+const RecentlyPlayed = () => import("@/views/me/HistoryView.vue");
 
 const routes: RouteRecordRaw[] = [
 	{
@@ -69,12 +72,39 @@ const routes: RouteRecordRaw[] = [
 		component: Tracklist,
 	},
 	{
-		path: "/charts",
+		path: "/browse",
+		alias: "/charts",
 		name: "Charts",
-		component: Charts,
+		component: Browse,
 		meta: {
 			notKeepAlive: true,
+			title: "Browse",
 		},
+	},
+	{
+		path: "/browse/genre/:id",
+		name: "Genre",
+		component: Genre,
+		meta: { notKeepAlive: true },
+	},
+	/* === per-account music === */
+	{
+		path: "/playlists",
+		name: "My Playlists",
+		component: MyPlaylists,
+		meta: { notKeepAlive: true, title: "Playlists" },
+	},
+	{
+		path: "/playlists/:id",
+		name: "My Playlist",
+		component: MyPlaylist,
+		meta: { notKeepAlive: true, title: "Playlist" },
+	},
+	{
+		path: "/recently-played",
+		name: "Recently Played",
+		component: RecentlyPlayed,
+		meta: { notKeepAlive: true },
 	},
 	{
 		path: "/favorites",
@@ -88,11 +118,6 @@ const routes: RouteRecordRaw[] = [
 		path: "/errors",
 		name: "Errors",
 		component: Errors,
-	},
-	{
-		path: "/link-analyzer",
-		name: "Link Analyzer",
-		component: LinkAnalyzer,
 	},
 	{
 		path: "/about",
@@ -179,8 +204,8 @@ const routes: RouteRecordRaw[] = [
 	},
 	// 404 client side
 	{
-		path: "/",
-		component: Home,
+		path: "/:pathMatch(.*)*",
+		redirect: { name: "Home" },
 	},
 ];
 
@@ -198,7 +223,8 @@ router.beforeEach((to, _, next) => {
 	}
 
 	if (to.name && to.name !== "Home") {
-		document.title = to.name.toString().replace(/^Library /, "") + " · Deejey";
+		const title = (to.meta.title as string | undefined) ?? to.name.toString().replace(/^Library /, "");
+		document.title = title + " · Deejey";
 	} else {
 		document.title = "Deejey";
 	}

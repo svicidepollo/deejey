@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import ThemePicker from "@/components/ThemePicker.vue";
 import TheSearchBar from "@/components/TheSearchBar.vue";
-import { navSections } from "@/data/sidebar";
+import { navSections, type NavItem } from "@/data/sidebar";
 import { pinia } from "@/stores";
 import { useAppInfoStore } from "@/stores/appInfo";
 import { useAuthStore } from "@/stores/auth";
 import { useLibraryStore } from "@/stores/library";
-import { computed, nextTick, ref } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 
 const route = useRoute();
@@ -18,6 +18,10 @@ const auth = useAuthStore(pinia);
 const updateAvailable = computed(() => appInfoStore.updateAvailable);
 const isMobileSidebarOpen = computed(() => appInfoStore.isMobileSidebarOpen);
 const isSlim = computed(() => appInfoStore.hasSlimSidebar);
+function isActive(link: NavItem) {
+	if (route.name !== link.routerName) return false;
+	return !link.params || Object.entries(link.params).every(([k, v]) => route.params[k] === v);
+}
 const visibleSections = computed(() =>
 	navSections.map((s) => ({ ...s, items: s.items.filter((i) => !i.masterOnly || auth.isMaster) }))
 );
@@ -42,6 +46,8 @@ function closeSidebar() {
 	appInfoStore.closeMobileSidebar();
 	peek.value = false;
 }
+// on phones the drawer closes once you pick a page
+watch(() => route.fullPath, () => appInfoStore.closeMobileSidebar());
 </script>
 
 <template>
@@ -70,9 +76,9 @@ function closeSidebar() {
 				<router-link
 					v-for="link in section.items"
 					:key="link.name"
-					:to="{ name: link.routerName }"
+					:to="{ name: link.routerName, params: link.params }"
 					class="dj-nav__item"
-					:class="{ 'is-active': route.name === link.routerName }"
+					:class="{ 'is-active': isActive(link) }"
 					:title="isSlim ? link.label : undefined"
 					@click="closeSidebar"
 				>
@@ -388,6 +394,11 @@ function closeSidebar() {
 		transform: translateX(-100%);
 		transition: transform 0.3s ease;
 		background: var(--sidebar-bg-solid);
+		z-index: 50;
+		height: 100dvh;
+		width: min(300px, 84vw);
+		padding-top: env(safe-area-inset-top, 0px);
+		padding-bottom: env(safe-area-inset-bottom, 0px);
 	}
 	.dj-sidebar.is-open {
 		transform: translateX(0);

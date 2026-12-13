@@ -5,6 +5,7 @@ export interface NavItem {
 	label: string;
 	/** Only shown to the master account */
 	masterOnly?: boolean;
+	params?: Record<string, string>;
 }
 
 export interface NavSection {
@@ -18,8 +19,15 @@ export const navSections: NavSection[] = [
 		items: [
 			{ name: "home", routerName: "Home", icon: "home", label: "Home" },
 			{ name: "charts", routerName: "Charts", icon: "grid_view", label: "Browse" },
-			{ name: "favorites", routerName: "Favorites", icon: "star", label: "Deezer Favorites" },
-			{ name: "link-analyzer", routerName: "Link Analyzer", icon: "link", label: "Link Analyzer" },
+			{ name: "favorites", routerName: "Favorites", icon: "star", label: "Deezer Favorites", masterOnly: true },
+		],
+	},
+	{
+		title: "Your Music",
+		items: [
+			{ name: "playlists", routerName: "My Playlists", icon: "queue_music", label: "Playlists" },
+			{ name: "loved", routerName: "My Playlist", params: { id: "loved" }, icon: "favorite", label: "Loved Songs" },
+			{ name: "history", routerName: "Recently Played", icon: "history", label: "Recently Played" },
 		],
 	},
 	{

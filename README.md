@@ -21,6 +21,22 @@
 - **Get Info** on any song (its button, or right-click the row) shows its file path, format, bitrate and other copies.
 - **Delete from Drive** works on any song, duplicate or whole album. It always asks first, and it permanently deletes the file (plus its `.lrc`, and any folder left with only artwork).
 
+**Your own music, per account**
+- Every account has its own **playlists**, **Loved Songs**, **Recently Played**, recent searches and play queue. Nobody else can see them, not even the master.
+- Playlists can mix library songs and Deezer songs. You can rename and reorder them, and **Download Missing** grabs the songs you don't own yet.
+- **Home** greets you with **Continue Playing** (it picks up where you stopped), quick picks, Recently Played, your playlists, your top artists, picks for you and what was recently added to the library.
+- Deleting an account deletes its playlists and history.
+
+**Discover new music**
+- **Browse** has one search box (paste a Deezer or Spotify link to download it straight away) and your recent searches.
+- **Made for You:** a **Discovery Mix** of songs you haven't heard yet, built from what you play, finish, skip, love and save. Recent listening counts more than old listening. It explains each pick ("Because you like …"), **Not Interested** hides a song for good, and **Save** turns the mix into a playlist.
+- "Because you like …" similar artists, and new releases from artists you play.
+- **Genres & Moods** pages (top songs, albums, artists and playlists per genre), new releases, top songs, popular artists and playlists, and charts by country.
+
+**Works on phones**
+- Bottom tab bar, a mini-player with a full-screen Now Playing, one tap to play, and a **⋯** menu on every song (Play Next, Add to Queue, Love, Add to Playlist, Go to Album/Artist, Download, Get Info, Delete).
+- Playback works in mobile browsers (iOS Safari included): previews are streamed through Deejey with seeking support, and on phones the equalizer only takes over the audio while it's turned on, so the phone's silent switch and lock screen behave normally.
+
 **Accounts & security**
 - Every visitor has to sign in. Nothing is reachable without an account, including the API, music streams and the live connection.
 - **The first person to open Deejey creates the master account.** The master adds and deletes accounts, resets passwords, chooses who may delete files, and is the only one who can change library folders.
@@ -86,7 +102,7 @@ Every `DEEJEY_*` variable also accepts the old `DEEMIX_*` name.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `DEEJEY_DATA_DIR` | OS config dir / `deejey` | Settings, login, library index (`library.json`, `deejey.json`) |
+| `DEEJEY_DATA_DIR` | OS config dir / `deejey` | Settings, accounts, library index (`library.json`, `deejey.json`) and each account's playlists and history (`userdata/`) |
 | `DEEJEY_MUSIC_DIR` | `~/Music/Deejey Music` | Download folder; it is also indexed as part of your library |
 | `DEEJEY_SERVER_PORT` | `6595` | HTTP port |
 | `DEEJEY_HOST` | `127.0.0.1` | Bind address (use `0.0.0.0` to expose it on your network) |

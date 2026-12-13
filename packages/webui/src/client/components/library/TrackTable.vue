@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import DjArtwork from "@/components/player/DjArtwork.vue";
 import DjIcon from "@/components/player/DjIcon.vue";
-import { useAuthStore } from "@/stores/auth";
-import { useLibraryStore } from "@/stores/library";
+import { useMeStore } from "@/stores/me";
 import { fromLibraryTrack, usePlayerStore } from "@/stores/player";
 import { formatTime } from "@/utils/format";
 import { libraryCoverUrl } from "@/utils/media-urls";
@@ -23,8 +22,13 @@ const props = withDefaults(
 const emit = defineEmits<{ (e: "sort", key: SortKey): void }>();
 
 const player = usePlayerStore();
-const library = useLibraryStore();
-const auth = useAuthStore();
+const me = useMeStore();
+// Touch screens have no double-click or hover: a single tap plays the song
+const touchQuery = window.matchMedia("(hover: none), (max-width: 767px)");
+const touch = ref(touchQuery.matches);
+const onTouchChange = (e: MediaQueryListEvent) => (touch.value = e.matches);
+touchQuery.addEventListener("change", onTouchChange);
+onBeforeUnmount(() => touchQuery.removeEventListener("change", onTouchChange));
 const limit = ref(props.pageSize);
 const sentinel = ref<HTMLElement | null>(null);
 let observer: IntersectionObserver | null = null;
@@ -85,13 +89,14 @@ function sortArrow(k: SortKey) {
 			<div
 				class="dj-tt__row"
 				:class="{ 'is-current': isCurrent(t), 'is-playing': isCurrent(t) && player.isPlaying }"
-				@dblclick="play(i)"
-				@contextmenu.prevent="library.openInfo(t.id)"
+				@click="touch && play(i)"
+				@dblclick="!touch && play(i)"
+				@contextmenu.prevent="me.openMenu(fromLibraryTrack(t))"
 			>
 				<div class="c-lead">
 					<template v-if="mode === 'songs'">
 						<DjArtwork :src="libraryCoverUrl(t.albumId)" radius="4px" class="dj-tt__art" />
-						<button class="dj-tt__play dj-tt__play--overlay" @click="play(i)">
+						<button class="dj-tt__play dj-tt__play--overlay" @click.stop="play(i)">
 							<DjIcon :name="isCurrent(t) && player.isPlaying ? 'pause' : 'play'" :size="14" />
 						</button>
 					</template>
@@ -100,7 +105,7 @@ function sortArrow(k: SortKey) {
 							<span v-if="isCurrent(t) && player.isPlaying" class="dj-eqbars"><i></i><i></i><i></i></span>
 							<template v-else>{{ t.trackNo ?? i + 1 }}</template>
 						</span>
-						<button class="dj-tt__play" @click="play(i)">
+						<button class="dj-tt__play" @click.stop="play(i)">
 							<DjIcon :name="isCurrent(t) && player.isPlaying ? 'pause' : 'play'" :size="14" />
 						</button>
 					</template>
@@ -108,6 +113,7 @@ function sortArrow(k: SortKey) {
 				<span class="c-title truncate" :title="t.title">
 					{{ t.title }}
 					<span v-if="mode === 'album' && t.artist !== t.albumArtist" class="dj-tt__feat">{{ t.artist }}</span>
+					<span v-if="mode === 'songs'" class="dj-tt__sub truncate">{{ t.artist }} · {{ t.album }}</span>
 				</span>
 				<template v-if="mode === 'songs'">
 					<span class="c-artist truncate">{{ t.artist }}</span>
@@ -118,25 +124,28 @@ function sortArrow(k: SortKey) {
 				</template>
 				<span v-if="mode === 'album'" class="c-format">{{ t.lossless ? "Lossless" : t.format?.toUpperCase() }}</span>
 				<span class="c-dur">{{ formatTime(t.duration) }}</span>
-				<div class="c-actions">
+				<div class="c-actions" @click.stop>
+					<button
+						class="dj-iconbtn dj-iconbtn--sm"
+						:class="{ 'is-active': me.isLoved(`lib:${t.id}`) }"
+						:title="me.isLoved(`lib:${t.id}`) ? 'Remove from Loved Songs' : 'Love'"
+						@click="me.toggleLove(fromLibraryTrack(t))"
+					>
+						<i class="material-icons" style="font-size: 17px">{{ me.isLoved(`lib:${t.id}`) ? "favorite" : "favorite_border" }}</i>
+					</button>
+					<button class="dj-iconbtn dj-iconbtn--sm" title="Add to Playlist" @click="me.openPicker([fromLibraryTrack(t)])">
+						<i class="material-icons" style="font-size: 18px">playlist_add</i>
+					</button>
 					<button class="dj-iconbtn dj-iconbtn--sm" title="Play Next" @click="player.playNext(fromLibraryTrack(t))">
 						<DjIcon name="playNext" :size="16" />
 					</button>
 					<button class="dj-iconbtn dj-iconbtn--sm" title="Add to Queue" @click="player.addToQueue(fromLibraryTrack(t))">
 						<DjIcon name="addQueue" :size="16" />
 					</button>
-					<button class="dj-iconbtn dj-iconbtn--sm" title="Get Info" @click="library.openInfo(t.id)">
-						<i class="material-icons" style="font-size: 17px">info_outline</i>
-					</button>
-					<button
-						v-if="auth.canDelete"
-						class="dj-iconbtn dj-iconbtn--sm dj-tt__del"
-						title="Delete from Drive"
-						@click="library.deleteTracks([t])"
-					>
-						<i class="material-icons" style="font-size: 17px">delete_outline</i>
-					</button>
 				</div>
+				<button class="dj-iconbtn dj-iconbtn--sm c-more" title="More" @click.stop="me.openMenu(fromLibraryTrack(t))">
+					<DjIcon name="more" :size="18" />
+				</button>
 			</div>
 		</template>
 		<div ref="sentinel" class="dj-tt__sentinel"></div>
@@ -146,13 +155,22 @@ function sortArrow(k: SortKey) {
 <style>
 .dj-tt {
 	font-size: 13px;
-	--cols: 44px minmax(160px, 2.2fr) minmax(110px, 1.4fr) minmax(110px, 1.4fr) minmax(70px, 0.7fr) 56px 136px;
+	--cols: 44px minmax(160px, 2.2fr) minmax(110px, 1.4fr) minmax(110px, 1.4fr) minmax(70px, 0.7fr) 56px 124px 30px;
 }
 .dj-tt--album {
-	--cols: 40px minmax(160px, 1fr) 70px 56px 136px;
+	--cols: 40px minmax(160px, 1fr) 70px 56px 124px 30px;
 }
-.dj-tt__del:hover {
-	color: #ff4d64 !important;
+.dj-tt__sub {
+	display: none;
+}
+.c-more {
+	opacity: 0.5;
+}
+.dj-tt__row:hover .c-more {
+	opacity: 1;
+}
+.c-actions .dj-iconbtn.is-active {
+	color: var(--accent);
 }
 .dj-tt__head,
 .dj-tt__row {
@@ -309,12 +327,75 @@ a.c-album:hover {
 }
 @media (max-width: 900px) {
 	.dj-tt--songs {
-		--cols: 44px minmax(140px, 2fr) minmax(100px, 1fr) 56px;
+		--cols: 44px minmax(140px, 2fr) minmax(100px, 1fr) 56px 30px;
+	}
+	.dj-tt--album {
+		--cols: 40px minmax(140px, 1fr) 56px 30px;
 	}
 	.dj-tt--songs .c-album,
 	.dj-tt--songs .c-genre,
-	.dj-tt--songs .c-actions {
+	.c-actions,
+	.dj-tt--album .c-format {
+		display: none !important;
+	}
+}
+/* phones: art/number, title (+ artist · album underneath), "…" */
+@media (max-width: 767px) {
+	.dj-tt--songs {
+		--cols: 44px minmax(0, 1fr) 36px;
+	}
+	.dj-tt--album {
+		--cols: 28px minmax(0, 1fr) 36px;
+	}
+	.dj-tt__head {
+		display: none !important;
+	}
+	.dj-tt__head,
+	.dj-tt__row {
+		gap: 10px;
+		padding: 0 2px;
+	}
+	.dj-tt__row {
+		height: 56px;
+		-webkit-tap-highlight-color: transparent;
+	}
+	.dj-tt--songs .dj-tt__row:nth-child(even) {
+		background: transparent;
+	}
+	.dj-tt__row:active {
+		background: var(--hover-bg) !important;
+	}
+	.dj-tt--songs .c-artist,
+	.c-dur {
 		display: none;
+	}
+	.dj-tt--songs .c-title {
+		display: flex;
+		flex-direction: column;
+		font-size: 14px;
+		font-weight: 500;
+		line-height: 1.3;
+	}
+	.dj-tt__sub {
+		display: block;
+		font-size: 12.5px;
+		font-weight: 400;
+		color: var(--text-secondary);
+	}
+	.c-more {
+		opacity: 1;
+		width: 36px !important;
+		height: 36px !important;
+	}
+	/* no hover on phones: the play overlay only shows on the playing song */
+	.dj-tt__row:hover .dj-tt__play {
+		display: none;
+	}
+	.dj-tt__row.is-playing .dj-tt__play--overlay {
+		display: flex;
+	}
+	.dj-tt__row:hover .dj-tt__num {
+		display: inline;
 	}
 }
 </style>

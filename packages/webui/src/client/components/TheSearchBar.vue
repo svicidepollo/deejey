@@ -65,7 +65,6 @@ async function keyPerformSearch(keyEvent: KeyboardEvent) {
 
 async function performSearch(term: string, modifierKey: boolean) {
 	const isSearchingURL = isValidURL(term);
-	const isShowingAnalyzer = route.name === "Link Analyzer";
 	const isShowingSearch = route.name === "Search";
 	const isSameAsLastSearch = term === lastTextSearch.value;
 
@@ -73,30 +72,6 @@ async function performSearch(term: string, modifierKey: boolean) {
 		if (modifierKey) {
 			emitter.emit("ContextMenu:searchbar", term);
 			return;
-		}
-
-		if (isShowingAnalyzer) {
-			try {
-				const analyzedData = await fetchData("analyzeLink", { term });
-				const isError = !!analyzedData.errorCode;
-
-				if (isError) {
-					emitter.emit("analyze_notSupported", analyzedData);
-					return;
-				}
-
-				if (analyzedData.type === "track") {
-					emitter.emit("analyze_track", analyzedData);
-				}
-
-				if (analyzedData.type === "album") {
-					emitter.emit("analyze_album", analyzedData);
-				}
-				return;
-			} catch (error) {
-				console.error(error);
-				return;
-			}
 		}
 
 		sendAddToQueue(term);
