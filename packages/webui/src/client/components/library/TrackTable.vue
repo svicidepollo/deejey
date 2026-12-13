@@ -2,6 +2,7 @@
 import DjArtwork from "@/components/player/DjArtwork.vue";
 import DjIcon from "@/components/player/DjIcon.vue";
 import { useMeStore } from "@/stores/me";
+import { useTouchMode } from "@/use/touch";
 import { fromLibraryTrack, usePlayerStore } from "@/stores/player";
 import { formatTime } from "@/utils/format";
 import { libraryCoverUrl } from "@/utils/media-urls";
@@ -24,11 +25,7 @@ const emit = defineEmits<{ (e: "sort", key: SortKey): void }>();
 const player = usePlayerStore();
 const me = useMeStore();
 // Touch screens have no double-click or hover: a single tap plays the song
-const touchQuery = window.matchMedia("(hover: none), (max-width: 767px)");
-const touch = ref(touchQuery.matches);
-const onTouchChange = (e: MediaQueryListEvent) => (touch.value = e.matches);
-touchQuery.addEventListener("change", onTouchChange);
-onBeforeUnmount(() => touchQuery.removeEventListener("change", onTouchChange));
+const touch = useTouchMode();
 const limit = ref(props.pageSize);
 const sentinel = ref<HTMLElement | null>(null);
 let observer: IntersectionObserver | null = null;
@@ -342,10 +339,10 @@ a.c-album:hover {
 /* phones: art/number, title (+ artist · album underneath), "…" */
 @media (max-width: 767px) {
 	.dj-tt--songs {
-		--cols: 44px minmax(0, 1fr) 36px;
+		--cols: 44px minmax(0, 1fr) 44px;
 	}
 	.dj-tt--album {
-		--cols: 28px minmax(0, 1fr) 36px;
+		--cols: 28px minmax(0, 1fr) 44px;
 	}
 	.dj-tt__head {
 		display: none !important;
@@ -384,8 +381,9 @@ a.c-album:hover {
 	}
 	.c-more {
 		opacity: 1;
-		width: 36px !important;
-		height: 36px !important;
+		width: 44px !important;
+		height: 44px !important;
+		border-radius: 8px !important;
 	}
 	/* no hover on phones: the play overlay only shows on the playing song */
 	.dj-tt__row:hover .dj-tt__play {

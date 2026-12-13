@@ -76,7 +76,7 @@ onMounted(() => {
 					<router-link :to="{ name: 'Home' }" class="mobile-title">
 						<img :src="logoUrl" alt="" width="22" height="22" />Deejey
 					</router-link>
-					<router-link :to="{ name: 'Charts' }" class="hamburger-btn mobile-search" aria-label="Search">
+					<router-link :to="{ name: 'Search' }" class="hamburger-btn mobile-search" aria-label="Search">
 						<i class="material-icons">search</i>
 					</router-link>
 				</div>

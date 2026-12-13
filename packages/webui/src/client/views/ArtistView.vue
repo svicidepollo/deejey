@@ -1,268 +1,217 @@
 <script setup lang="ts">
-import BaseTab from "@/components/globals/BaseTab.vue";
-import BaseTabs from "@/components/globals/BaseTabs.vue";
-import { formatArtistData, getArtistData } from "@/data/artist";
+/**
+ * Artist page: play their top songs, browse every release (tap one to open
+ * it), similar artists and playlists. Download buttons stay available.
+ */
+import MediaTile from "@/components/music/MediaTile.vue";
+import SongList from "@/components/music/SongList.vue";
+import type { DzAlbum, DzArtist, DzTrack } from "@/stores/me";
 import { useLibraryStore } from "@/stores/library";
-import { checkNewRelease } from "@/utils/dates";
+import { usePlayerStore } from "@/stores/player";
+import { useDzPlayable } from "@/use/dz-tracks";
 import { sendAddToQueue } from "@/utils/downloads";
-import { orderBy } from "lodash-es";
-import { computed, reactive, ref, unref } from "vue";
-import { useI18n } from "vue-i18n";
-import { useRouter } from "vue-router";
+import { getJson } from "@/utils/media-urls";
+import { toast } from "@/utils/toasts";
+import { computed, ref, watch } from "vue";
+import { useRoute } from "vue-router";
 
-const router = useRouter();
-const { t } = useI18n();
+interface ArtistPage {
+	id: string;
+	name: string;
+	picture?: string;
+	fans?: number;
+	albumCount?: number;
+	link?: string;
+	top: DzTrack[];
+	releases: DzAlbum[];
+	related: DzArtist[];
+	playlists: { id: string; title: string; picture?: string; count: number }[];
+}
+
+const route = useRoute();
+const player = usePlayerStore();
 const library = useLibraryStore();
 
-const head = ref([
-	{
-		title: t("globals.listTabs.title", 1),
-		sortKey: "releaseTitle",
-	},
-	{
-		title: t("globals.listTabs.releaseDate"),
-		sortKey: "releaseDate",
-	},
-	{
-		title: t("globals.listTabs.track", 2),
-		sortKey: "releaseTracksNumber",
-	},
-	// { title: '', width: '32px' }
-	{ title: "", width: null },
-]);
+const page = ref<ArtistPage | null>(null);
+const error = ref("");
+const showAllTop = ref(false);
+const filter = ref<"all" | "album" | "single" | "compile">("all");
 
-interface State {
-	currentTab: string;
-	sortKey: string | ((o: any) => number);
-	sortOrder: "asc" | "desc";
-	artistReleases: Record<string, any[]>;
-	artistName: string;
-	artistPicture: string;
-	currentRelease: any;
-}
-
-const state: State = reactive<State>({
-	currentTab: "",
-	sortKey: "releaseDate",
-	sortOrder: "desc",
-	artistReleases: {},
-	artistName: "",
-	artistPicture: "",
-	currentRelease: computed(() => state.artistReleases[state.currentTab]),
+const top = useDzPlayable(computed(() => page.value?.top ?? []));
+const filters = computed(() => {
+	const r = page.value?.releases ?? [];
+	const count = (t: string) => r.filter((a) => (t === "single" ? a.type === "single" || a.type === "ep" : a.type === t)).length;
+	return [
+		{ id: "all" as const, label: "All", n: r.length },
+		{ id: "album" as const, label: "Albums", n: count("album") },
+		{ id: "single" as const, label: "Singles & EPs", n: count("single") },
+		{ id: "compile" as const, label: "Compilations", n: count("compile") },
+	].filter((f) => f.id === "all" || f.n);
+});
+const releases = computed(() => {
+	const r = page.value?.releases ?? [];
+	if (filter.value === "all") return r;
+	if (filter.value === "single") return r.filter((a) => a.type === "single" || a.type === "ep");
+	return r.filter((a) => a.type === filter.value);
 });
 
-const downloadLink = computed(
-	() => `https://www.deezer.com/artist/${unref(artistID)}`
-);
-const headerStyle = computed(() => ({
-	backgroundImage: `linear-gradient(to bottom, transparent 0%, var(--main-background) 100%), url(${state.artistPicture})`,
-}));
-
-const artistID = computed(() => router.currentRoute.value.params.id);
-const hasDataLoaded = ref(false);
-
-function sortBy(key?: string) {
-	if (key === state.sortKey) {
-		state.sortOrder = state.sortOrder === "asc" ? "desc" : "asc";
-	} else {
-		state.sortKey = key;
-		state.sortOrder = "asc";
+async function load() {
+	const id = String(route.params.id ?? "");
+	if (!id) return;
+	page.value = null;
+	error.value = "";
+	filter.value = "all";
+	showAllTop.value = false;
+	try {
+		const p = await getJson<ArtistPage>(`discover/artist/${id}`);
+		page.value = p;
+		document.title = `${p.name} · Deejey`;
+		library.matchAlbums(p.releases.map((r) => ({ key: r.id, title: r.title, artist: p.name })));
+	} catch (e: any) {
+		error.value = e.message;
 	}
 }
+watch(() => route.params.id, load, { immediate: true });
 
-getArtistData(unref(artistID.value.toString()))
-	.then((artistData) => {
-		hasDataLoaded.value = true;
+const typeLabel = (t?: string) => (t === "single" ? "Single" : t === "ep" ? "EP" : t === "compile" ? "Compilation" : "Album");
+const fans = (n?: number) => (n ? `${Intl.NumberFormat(undefined, { notation: "compact" }).format(n)} fans` : "");
 
-		const { artistName, artistPictureXL, artistReleases } =
-			formatArtistData(artistData);
-
-		Object.assign(state, {
-			artistName,
-			artistPicture: artistPictureXL,
-			artistReleases,
-			currentTab: artistReleases ? Object.keys(artistReleases)[0] : 0,
-		});
-
-		// Deejey: find which releases are already in the library
-		library.matchAlbums(
-			Object.values(artistReleases ?? {})
-				.flat()
-				.map((r: any) => ({
-					key: String(r.releaseID),
-					title: r.releaseTitle,
-					artist: artistName,
-				}))
-		);
-	})
-	.catch((err) => console.error(err));
-
-const sortedData = computed(() => {
-	if (!unref(hasDataLoaded)) {
-		return [];
-	}
-
-	let sortKey = state.sortKey;
-
-	if (sortKey === "releaseTracksNumber") {
-		sortKey = (o) => Number(o.releaseTracksNumber);
-	}
-
-	return orderBy(state.currentRelease, sortKey, state.sortOrder);
-});
+function play(shuffle: boolean) {
+	if (top.value.length) player.playTracks(top.value, 0, { shuffle });
+}
+function download(link: string, what: string) {
+	sendAddToQueue(link);
+	toast(`Downloading ${what}`, "download");
+}
+function downloadDiscography() {
+	if (!page.value) return;
+	download(`https://www.deezer.com/artist/${page.value.id}`, `${page.value.name}'s discography`);
+}
 </script>
 
 <template>
-	<div class="fixed-footer image-header relative">
-		<header class="flex items-center" :style="headerStyle">
-			<h1 class="dj-artist-hero__name m-0">{{ state.artistName }}</h1>
+	<div class="dj-artist">
+		<div v-if="error" class="dj-empty" style="margin-top: 30px">Couldn't load this artist: {{ error }}</div>
+		<div v-else-if="!page" class="dj-skeleton" style="height: 260px; margin-top: 8px"></div>
+		<template v-else>
+			<header class="dj-genrehero dj-artisthero" :style="{ backgroundImage: page.picture ? `url('${page.picture}')` : undefined }">
+				<div class="dj-genrehero__shade"></div>
+				<div class="dj-genrehero__body">
+					<div class="dj-mixcard__kicker">Artist<template v-if="page.fans"> · {{ fans(page.fans) }}</template></div>
+					<h1>{{ page.name }}</h1>
+					<div class="dj-mixcard__actions">
+						<button class="dj-btn" :disabled="!top.length" @click="play(false)">
+							<i class="material-icons" style="font-size: 18px">play_arrow</i>Play
+						</button>
+						<button class="dj-btn dj-btn--ghost" :disabled="!top.length" @click="play(true)">
+							<i class="material-icons" style="font-size: 18px">shuffle</i>Shuffle
+						</button>
+						<button class="dj-btn dj-btn--ghost" title="Download every release" @click="downloadDiscography">
+							<i class="material-icons" style="font-size: 18px">download</i>Discography
+						</button>
+					</div>
+				</div>
+			</header>
 
-			<div
-				class="bg-primary text-grayscale-870 ml-auto grid h-16 w-16 cursor-pointer place-items-center rounded-full"
-				aria-label="download"
-				role="button"
-				:data-cm-link="downloadLink"
-				@click.stop="sendAddToQueue(downloadLink)"
-			>
-				<i class="material-icons text-4xl" :title="t('globals.download_hint')"
-					>get_app</i
-				>
-			</div>
-		</header>
+			<section v-if="top.length" class="dj-section">
+				<div class="dj-section__head">
+					<h2 class="dj-section__title">Top Songs</h2>
+					<button v-if="top.length > 10" class="dj-section__link" @click="showAllTop = !showAllTop">
+						{{ showAllTop ? "Show Less" : `See All ${top.length}` }}
+					</button>
+				</div>
+				<SongList :tracks="showAllTop ? top : top.slice(0, 10)" numbered />
+			</section>
 
-		<BaseTabs>
-			<BaseTab
-				v-for="(item, name) in state.artistReleases"
-				:key="name"
-				:class="{ active: state.currentTab === name }"
-				@click="state.currentTab = name"
-			>
-				{{ t(`globals.listTabs.${name}`, 2) }}
-			</BaseTab>
-		</BaseTabs>
+			<section v-if="page.releases.length" class="dj-section">
+				<div class="dj-section__head">
+					<h2 class="dj-section__title">Discography</h2>
+				</div>
+				<div class="dj-chips dj-jumps" style="margin: 0 0 14px">
+					<button
+						v-for="f in filters"
+						:key="f.id"
+						class="dj-tag"
+						:class="{ 'is-on': filter === f.id }"
+						@click="filter = f.id"
+					>
+						{{ f.label }} <span style="opacity: 0.6">{{ f.n }}</span>
+					</button>
+				</div>
+				<div class="dj-plgrid dj-plgrid--small">
+					<div v-for="a in releases" :key="a.id" class="dj-release">
+						<MediaTile
+							:to="{ name: 'Album', params: { id: a.id } }"
+							:image="a.cover"
+							:title="a.title"
+							:sub="`${typeLabel(a.type)} · ${(a.releaseDate ?? '').slice(0, 4)}`"
+							downloadable
+							@download="download(a.link ?? `https://www.deezer.com/album/${a.id}`, `“${a.title}”`)"
+						/>
+						<span v-if="library.ownedAlbums[a.id]" class="dj-owned dj-release__owned">✓ In Library</span>
+					</div>
+				</div>
+			</section>
 
-		<table class="table">
-			<thead>
-				<tr>
-					<th
-						v-for="data in head"
-						:key="data.title"
-						:style="{ width: data.width ? data.width : 'auto' }"
-						class="uppercase-first-letter"
-						:class="{
-							'sort-asc':
-								data.sortKey === state.sortKey && state.sortOrder == 'asc',
-							'sort-desc':
-								data.sortKey === state.sortKey && state.sortOrder == 'desc',
-							sortable: data.sortKey,
-							'cursor-pointer': data.sortKey,
-						}"
-						@click="
-							typeof data.sortKey === 'string' ? sortBy(data.sortKey) : null
-						"
-					>
-						<!-- Need to change this behaviour for translations -->
-						{{ data.title }}
-					</th>
-				</tr>
-			</thead>
-			<tbody>
-				<tr v-for="release in sortedData" :key="release.releaseID">
-					<router-link
-						v-slot="{ navigate }"
-						custom
-						:data-cm-link="release.releaseLink"
-						:to="{ name: 'Album', params: { id: release.releaseID } }"
-					>
-						<td
-							role="link"
-							class="flex cursor-pointer items-center"
-							@click="navigate"
-							@keypress.enter="() => navigate()"
-						>
-							<img
-								class="coverart mr-4 rounded"
-								:src="release.releaseCover"
-								style="width: 56px; height: 56px"
-							/>
-							<i
-								v-if="release.isReleaseExplicit"
-								class="material-icons title-icon title-icon--explicit"
-								>explicit</i
-							>
-							<div>
-								<span class="hover:text-primary flex">
-									{{ release.releaseTitle }}
-									<i
-										v-if="checkNewRelease(release.releaseDate)"
-										class="material-icons title-icon title-icon--right title-icon--new"
-									>
-										fiber_new
-									</i>
-								</span>
-								<span
-									v-show="state.currentTab === 'all'"
-									class="uppercase-first-letter block text-xs opacity-50"
-								>
-									{{ t(`globals.listTabs.${release.releaseType}`) }}
-								</span>
-								<span
-									v-if="library.ownedAlbums[release.releaseID]"
-									class="dj-owned"
-									title="This release is already in your library"
-								>
-									✓ In Library ·
-									{{ library.ownedAlbums[release.releaseID].trackCount }}/{{
-										release.releaseTracksNumber
-									}}
-									songs
-								</span>
-							</div>
-						</td>
-					</router-link>
-					<td class="w-32 text-center xl:w-40">{{ release.releaseDate }}</td>
-					<td class="w-20 text-center xl:w-32">
-						{{ release.releaseTracksNumber }}
-					</td>
-					<td
-						:data-cm-link="release.releaseLink"
-						class="w-8 cursor-pointer"
-						@click.stop="sendAddToQueue(release.releaseLink)"
-					>
-						<i
-							class="material-icons hover:text-primary"
-							:title="t('globals.download_hint').toString()"
-							>file_download</i
-						>
-					</td>
-				</tr>
-			</tbody>
-		</table>
-		<footer class="bg-background-main">
-			<div style="flex-grow: 1">
-				<button
-					:data-link="downloadLink + '/discography'"
-					class="btn btn-flat"
-					@click.stop="sendAddToQueue(downloadLink)"
-				>
-					{{
-						`${t("globals.download", {
-							thing: t("globals.listTabs.discography"),
-						})}`
-					}}
-				</button>
-			</div>
-			<button
-				:data-link="downloadLink + '/' + state.currentTab"
-				class="btn btn-primary flex items-center"
-				@click.stop="sendAddToQueue(downloadLink + '/' + state.currentTab)"
-			>
-				{{
-					`${t("globals.download", {
-						thing: t(`globals.listTabs.${state.currentTab}`, 2),
-					})}`
-				}}<i class="material-icons ml-2">file_download</i>
-			</button>
-		</footer>
+			<section v-if="page.related.length" class="dj-section">
+				<div class="dj-section__head"><h2 class="dj-section__title">Similar Artists</h2></div>
+				<div class="dj-shelf">
+					<MediaTile
+						v-for="a in page.related"
+						:key="a.id"
+						round
+						:to="{ name: 'Artist', params: { id: a.id } }"
+						:image="a.picture"
+						:title="a.name"
+						:sub="fans(a.fans)"
+					/>
+				</div>
+			</section>
+
+			<section v-if="page.playlists.length" class="dj-section">
+				<div class="dj-section__head"><h2 class="dj-section__title">Featured In</h2></div>
+				<div class="dj-shelf">
+					<MediaTile
+						v-for="p in page.playlists"
+						:key="p.id"
+						:to="{ name: 'Playlist', params: { id: p.id } }"
+						:image="p.picture"
+						:title="p.title"
+						:sub="`${p.count} songs`"
+					/>
+				</div>
+			</section>
+		</template>
 	</div>
 </template>
+
+<style>
+.dj-artisthero {
+	min-height: 300px;
+	background-position: center 25%;
+}
+.dj-release {
+	position: relative;
+	min-width: 0;
+}
+.dj-release__owned {
+	font-size: 10.5px;
+	margin-top: 2px;
+}
+@media (max-width: 767px) {
+	.dj-artisthero {
+		min-height: 260px;
+		margin: -4px -16px 22px !important;
+		border-radius: 0 !important;
+	}
+	.dj-genrehero__body {
+		padding: 18px 16px !important;
+	}
+	.dj-genrehero .dj-mixcard__actions .dj-btn {
+		flex: 1;
+		justify-content: center;
+		padding-left: 8px;
+		padding-right: 8px;
+	}
+}
+</style>

@@ -117,10 +117,13 @@ export const toast = function (
 					}
 				}
 			},
-			offset: {
-				x: localStorage.getItem("slimSidebar") === "true" ? "3rem" : "14rem",
-				y: undefined,
-			},
+			// phones: no sidebar to clear, but sit above the mini-player and tab bar
+			offset: window.matchMedia("(max-width: 767px)").matches
+				? { x: 0, y: "130px" }
+				: {
+						x: localStorage.getItem("slimSidebar") === "true" ? "3rem" : "14rem",
+						y: undefined,
+					},
 		});
 
 		toastObj.showToast();

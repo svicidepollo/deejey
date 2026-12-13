@@ -287,6 +287,79 @@ export function registerUserDataApis(app: Application, store: UserDataStore, lib
 		});
 	});
 
+	const slimPlaylist = (p: any) =>
+		p?.id ? { id: String(p.id), title: p.title, picture: p.picture_medium ?? p.picture, count: p.nb_tracks, by: p.user?.name ?? p.creator?.name } : null;
+
+	/* ----- artist page: top songs, releases, similar artists ----- */
+
+	app.get(api("/discover/artist/:id"), async (req, res) => {
+		const id = String(req.params.id);
+		if (!/^\d+$/.test(id)) return res.status(400).send({ error: "Bad artist" });
+		const [artist, top, albums, related, playlists] = await Promise.all([
+			dzTry<any>(`/artist/${id}`, null, 6 * 3600_000),
+			dzTry<any>(`/artist/${id}/top?limit=50`, { data: [] }, 6 * 3600_000),
+			dzTry<any>(`/artist/${id}/albums?limit=300`, { data: [] }, 6 * 3600_000),
+			dzTry<any>(`/artist/${id}/related?limit=20`, { data: [] }, 24 * 3600_000),
+			dzTry<any>(`/artist/${id}/playlists?limit=12`, { data: [] }, 24 * 3600_000),
+		]);
+		if (!artist?.id) return res.status(404).send({ error: "Artist not found" });
+		const releases = (albums.data ?? [])
+			.map((a: any) => slimDzAlbum(a, artist))
+			.filter(Boolean)
+			.sort((a: any, b: any) => String(b.releaseDate ?? "").localeCompare(String(a.releaseDate ?? "")));
+		res.send({
+			id,
+			name: artist.name,
+			picture: artist.picture_xl ?? artist.picture_big,
+			fans: artist.nb_fan,
+			albumCount: artist.nb_album,
+			link: artist.link,
+			top: (top.data ?? []).map(slimDzTrack).filter(Boolean),
+			releases,
+			related: (related.data ?? []).map(slimDzArtist).filter(Boolean),
+			playlists: (playlists.data ?? []).map(slimPlaylist).filter(Boolean),
+		});
+	});
+
+	/* ----- search: Deezer catalogue + this server's library ----- */
+
+	const norm = (s: string) =>
+		s
+			.normalize("NFKD")
+			.replace(/[̀-ͯ]/g, "")
+			.toLowerCase();
+
+	app.get(api("/discover/search"), async (req, res) => {
+		const q = String(req.query.q ?? "").trim().slice(0, 200);
+		if (!q) return res.send({ q, tracks: [], albums: [], artists: [], playlists: [], library: { tracks: [], albums: [] } });
+		const enc = encodeURIComponent(q);
+		const ttl = 10 * 60_000;
+		const [tracks, albums, artists, playlists] = await Promise.all([
+			dzTry<any>(`/search/track?q=${enc}&limit=50`, { data: [] }, ttl),
+			dzTry<any>(`/search/album?q=${enc}&limit=30`, { data: [] }, ttl),
+			dzTry<any>(`/search/artist?q=${enc}&limit=20`, { data: [] }, ttl),
+			dzTry<any>(`/search/playlist?q=${enc}&limit=20`, { data: [] }, ttl),
+		]);
+
+		// every word has to appear in title, artist or album
+		const words = norm(q).split(/\s+/).filter(Boolean);
+		const hits = (hay: string) => words.every((w) => hay.includes(w));
+		const libTracks = library
+			.listTracks()
+			.filter((t: any) => hits(norm(`${t.title} ${t.artist} ${t.album}`)))
+			.slice(0, 30);
+		const libAlbums = [...library.albums.values()].filter((a) => hits(norm(`${a.title} ${a.artist}`))).slice(0, 20);
+
+		res.send({
+			q,
+			tracks: (tracks.data ?? []).map(slimDzTrack).filter(Boolean),
+			albums: (albums.data ?? []).map((a: any) => slimDzAlbum(a)).filter(Boolean),
+			artists: (artists.data ?? []).map(slimDzArtist).filter(Boolean),
+			playlists: (playlists.data ?? []).map(slimPlaylist).filter(Boolean),
+			library: { tracks: libTracks, albums: libAlbums },
+		});
+	});
+
 	/* ----- previews by Deezer id (links expire, so they're looked up when played) ----- */
 
 	app.get(api("/preview/track/:id"), async (req, res) => {

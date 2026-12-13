@@ -60,6 +60,50 @@ class AudioEngine {
 		}
 	}
 
+	/**
+	 * iOS / Android only let a page start audio from inside a tap. Songs started
+	 * after a network request (Play on a playlist card, Continue Playing, the
+	 * next song while the screen is off…) are therefore refused unless this
+	 * <audio> element has already played once from a tap. So on the first tap
+	 * anywhere, play a moment of silence on it.
+	 */
+	private unlocked = false;
+	installUnlock() {
+		if (!isMobileDevice || typeof window === "undefined") return;
+		const SILENCE =
+			"data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=";
+		const unlock = () => {
+			if (this.unlocked) return;
+			this.unlocked = true;
+			for (const ev of ["touchend", "click", "keydown"]) window.removeEventListener(ev, unlock, true);
+			const a = this.audio;
+			// Already playing / about to play a real song from this same tap: that unlocks it too
+			if (!a.paused) return;
+			const realSrc = a.getAttribute("src");
+			const realTime = a.currentTime;
+			a.muted = true;
+			a.src = SILENCE;
+			const restore = () => {
+				a.muted = false;
+				if (a.getAttribute("src") !== SILENCE) return; // a song was started meanwhile
+				a.pause();
+				if (realSrc) {
+					a.src = realSrc;
+					a.preload = "metadata";
+					const seekBack = () => {
+						if (realTime) a.currentTime = realTime;
+					};
+					a.addEventListener("loadedmetadata", seekBack, { once: true });
+				} else a.removeAttribute("src");
+			};
+			a.play().then(restore, restore);
+		};
+		for (const ev of ["touchend", "click", "keydown"]) window.addEventListener(ev, unlock, true);
+	}
+	get isUnlockSource() {
+		return this.audio.src.startsWith("data:audio/wav");
+	}
+
 	/** True when the equalizer would change the sound */
 	get eqActive() {
 		return this.enabled && (this.preampDb !== 0 || this.gains.some((g) => g !== 0));

@@ -11,6 +11,7 @@ import {
 	libraryStreamUrl,
 	previewUrl,
 } from "@/utils/media-urls";
+import { toast } from "@/utils/toasts";
 import { defineStore } from "pinia";
 
 export interface PlayerTrack {
@@ -190,6 +191,36 @@ function shuffled<T>(arr: T[]): T[] {
 let rafId = 0;
 let lastTick = 0;
 let resumeAt: number | null = null;
+let errorStreak = 0;
+
+const FORMAT_MIME: Record<string, string> = {
+	mp3: "audio/mpeg",
+	flac: "audio/flac",
+	m4a: "audio/mp4",
+	mp4: "audio/mp4",
+	aac: "audio/aac",
+	alac: "audio/mp4",
+	ogg: "audio/ogg",
+	oga: "audio/ogg",
+	opus: 'audio/ogg; codecs="opus"',
+	wav: "audio/wav",
+	aiff: "audio/aiff",
+	aif: "audio/aiff",
+	wma: "audio/x-ms-wma",
+};
+/** Whether this browser can decode a library file format ("maybe" counts as yes) */
+function canPlayFormat(format?: string) {
+	const mime = FORMAT_MIME[String(format ?? "").toLowerCase()];
+	return !mime || engine.audio.canPlayType(mime) !== "";
+}
+
+/** play() with feedback: phones refuse to start audio that isn't started from a tap */
+function startPlayback(store: { isLoading: boolean }) {
+	engine.audio.play().catch((e: DOMException) => {
+		store.isLoading = false;
+		if (e?.name === "NotAllowedError") toast("Tap ▶ to start playing", "play_arrow");
+	});
+}
 let initialized = false;
 
 export const usePlayerStore = defineStore("player", {
@@ -246,44 +277,63 @@ export const usePlayerStore = defineStore("player", {
 			engine.setVolume(this.volume);
 			useEqStore().apply();
 
-			a.addEventListener("play", () => {
+			// Events of the silent clip that unlocks audio on phones are not songs
+			const on = (ev: string, fn: () => void) =>
+				a.addEventListener(ev, () => {
+					if (!engine.isUnlockSource) fn();
+				});
+			engine.installUnlock();
+
+			on("play", () => {
 				this.isPlaying = true;
 				this.startTicker();
 				this.updateMediaSession();
 			});
-			a.addEventListener("pause", () => {
+			on("pause", () => {
 				this.isPlaying = false;
 				this.currentTime = a.currentTime;
 				this.persist();
 				this.saveResume();
 			});
-			a.addEventListener("waiting", () => (this.isLoading = true));
-			a.addEventListener("playing", () => (this.isLoading = false));
-			a.addEventListener("canplay", () => (this.isLoading = false));
-			a.addEventListener("loadedmetadata", () => {
+			on("waiting", () => (this.isLoading = true));
+			on("playing", () => {
+				this.isLoading = false;
+				errorStreak = 0;
+			});
+			on("canplay", () => (this.isLoading = false));
+			on("loadedmetadata", () => {
 				this.duration = isFinite(a.duration) ? a.duration : this.current?.duration ?? 0;
 				if (resumeAt !== null) {
 					a.currentTime = Math.min(resumeAt, this.duration || resumeAt);
 					resumeAt = null;
 				}
 			});
-			a.addEventListener("durationchange", () => {
+			on("durationchange", () => {
 				if (isFinite(a.duration)) this.duration = a.duration;
 			});
-			a.addEventListener("timeupdate", () => {
+			on("timeupdate", () => {
 				if (!this.isPlaying) this.currentTime = a.currentTime;
 				this.trackListening(a.currentTime);
 			});
-			a.addEventListener("ended", () => {
+			on("ended", () => {
 				this.finishListening(true);
 				this.onEnded();
 			});
-			a.addEventListener("error", () => {
+			on("error", () => {
 				this.isLoading = false;
-				if (this.current && a.src) {
-					console.warn("Deejey: could not play", this.current.title);
-					if (this.index < this.queue.length - 1) setTimeout(() => this.next(), 600);
-				}
+				this.isPlaying = false;
+				const t = this.current;
+				if (!t || !a.getAttribute("src")) return;
+				const unsupported = t.kind === "library" && !canPlayFormat(t.format);
+				toast(
+					unsupported
+						? `This browser can't play ${String(t.format).toUpperCase()} files (“${t.title}”)`
+						: `Couldn't play “${t.title}”`,
+					"error"
+				);
+				// Move on, but don't race through a whole queue that can't play
+				errorStreak++;
+				if (errorStreak < 3 && this.index < this.queue.length - 1) setTimeout(() => this.next(), 800);
 			});
 
 			if ("mediaSession" in navigator) {
@@ -499,7 +549,8 @@ export const usePlayerStore = defineStore("player", {
 			this.duration = track.duration ?? 0;
 			this.isLoading = true;
 			engine.audio.src = track.src;
-			if (autoplay) engine.audio.play().catch(() => (this.isLoading = false));
+			if (autoplay) startPlayback(this);
+			else this.isLoading = false;
 			this.updateMediaSession();
 			this.persist();
 			if (this.sidePanel === "lyrics" || this.nowPlayingOpen) this.loadLyrics();
@@ -510,8 +561,10 @@ export const usePlayerStore = defineStore("player", {
 		play() {
 			if (!this.current) return;
 			engine.ensureGraph();
-			if (!engine.audio.src) engine.audio.src = this.current.src;
-			engine.audio.play().catch(() => {});
+			const src = engine.audio.getAttribute("src");
+			if (!src || engine.isUnlockSource) engine.audio.src = this.current.src;
+			errorStreak = 0;
+			startPlayback(this);
 		},
 		pause() {
 			engine.audio.pause();

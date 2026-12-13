@@ -276,13 +276,15 @@ input[type="checkbox"]:checked {
 .dj-btn--tinted:hover:not(:disabled) {
 	background: var(--nav-active-bg);
 }
-.dj-card {
+/* settings-style panels (About, Accounts) — not the album cards, which share the class name */
+section.dj-card {
 	border: 1px solid var(--hairline);
 	border-radius: 12px;
 	padding: 18px 20px;
 	margin-bottom: 18px;
 }
-.dj-card__title {
+section.dj-card .dj-card__title,
+h2.dj-card__title {
 	font-size: 15px;
 	font-weight: 700;
 	margin: 0 0 12px;
@@ -602,12 +604,44 @@ input[type="checkbox"]:checked {
 		flex-direction: column;
 		align-items: center;
 		text-align: center;
+		gap: 16px;
+		margin-bottom: 18px;
 	}
 	.dj-album__art {
-		width: 70vw;
+		width: min(58vw, 240px);
+	}
+	.dj-album__info {
+		width: 100%;
+	}
+	.dj-album__info h1 {
+		font-size: 22px;
+	}
+	.dj-album__artist {
+		font-size: 17px;
+	}
+	.dj-album__meta {
+		margin: 6px 0 12px;
+	}
+	.dj-ownbar {
+		justify-content: center;
+		margin: 0 0 12px !important;
 	}
 	.dj-album__actions {
 		justify-content: center;
+		gap: 8px;
+	}
+	.dj-album__actions .dj-btn {
+		min-width: 0;
+		flex: 1 1 40%;
+		justify-content: center;
+	}
+}
+@media (max-width: 767px) {
+	/* two album covers per row instead of one huge one */
+	.dj-grid,
+	.release-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+		gap: 18px 14px !important;
 	}
 }
 
@@ -992,3 +1026,37 @@ input[type="checkbox"]:checked {
 	}
 }
 
+/* ---------- hero header (genre + artist pages) ---------- */
+
+.dj-genrehero {
+	position: relative;
+	border-radius: 16px;
+	overflow: hidden;
+	min-height: 220px;
+	display: flex;
+	align-items: flex-end;
+	background-size: cover;
+	background-position: center 35%;
+	background-color: var(--art-placeholder);
+	margin: 6px 0 26px;
+	color: #fff;
+}
+.dj-genrehero__shade {
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(to top, rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0.1));
+}
+.dj-genrehero__body {
+	position: relative;
+	padding: 22px;
+}
+.dj-genrehero h1 {
+	margin: 2px 0 4px;
+	font-size: clamp(30px, 5vw, 48px);
+	font-weight: 800;
+	letter-spacing: -0.025em;
+}
+.dj-genrehero .dj-btn--ghost {
+	background: rgba(255, 255, 255, 0.2);
+	color: #fff;
+}

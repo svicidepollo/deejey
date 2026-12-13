@@ -119,38 +119,3 @@ function downloadAlbum(a: DzAlbum) {
 		</template>
 	</div>
 </template>
-
-<style>
-.dj-genrehero {
-	position: relative;
-	border-radius: 16px;
-	overflow: hidden;
-	min-height: 220px;
-	display: flex;
-	align-items: flex-end;
-	background-size: cover;
-	background-position: center 35%;
-	background-color: var(--art-placeholder);
-	margin: 6px 0 26px;
-	color: #fff;
-}
-.dj-genrehero__shade {
-	position: absolute;
-	inset: 0;
-	background: linear-gradient(to top, rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0.1));
-}
-.dj-genrehero__body {
-	position: relative;
-	padding: 22px;
-}
-.dj-genrehero h1 {
-	margin: 2px 0 4px;
-	font-size: clamp(30px, 5vw, 48px);
-	font-weight: 800;
-	letter-spacing: -0.025em;
-}
-.dj-genrehero .dj-btn--ghost {
-	background: rgba(255, 255, 255, 0.2);
-	color: #fff;
-}
-</style>

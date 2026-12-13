@@ -68,6 +68,16 @@ const emit = defineEmits<{ (e: "play"): void }>();
 	opacity: 1;
 	transform: translateY(0);
 }
+/* no hover on touch screens: keep the play button visible */
+@media (hover: none) {
+	.dj-card__play {
+		opacity: 1;
+		transform: none;
+		left: auto;
+		right: 8px;
+		bottom: 8px;
+	}
+}
 .dj-card__title {
 	display: block;
 	margin-top: 8px;

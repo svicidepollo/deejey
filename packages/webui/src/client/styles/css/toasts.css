@@ -19,6 +19,18 @@
 	color: var(--toast-text);
 }
 
+@media (max-width: 767px) {
+	.toastify {
+		left: 12px !important;
+		right: 12px !important;
+		max-width: none !important;
+		width: auto !important;
+		margin: 0 !important;
+		border-radius: 12px;
+		font-size: 14px;
+	}
+}
+
 .toastify toast {
 	@apply flex items-center;
 }

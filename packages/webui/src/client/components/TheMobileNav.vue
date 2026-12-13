@@ -20,7 +20,7 @@ const tabs = [
 		name: "Charts",
 		label: "Browse",
 		icon: "explore",
-		match: (n: string) => ["Charts", "Genre", "Search", "Album", "Artist", "Playlist"].includes(n),
+		match: (n: string) => ["Charts", "Genre", "Search", "Album", "Artist", "Playlist", "Spotify Playlist"].includes(n),
 	},
 	{ name: "Library Albums", label: "Library", icon: "library_music", match: (n: string) => n.startsWith("Library") },
 	{

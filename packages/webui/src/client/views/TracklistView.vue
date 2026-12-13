@@ -2,7 +2,9 @@
 import DjArtwork from "@/components/player/DjArtwork.vue";
 import DjIcon from "@/components/player/DjIcon.vue";
 import { deezerTrackQuery, useLibraryStore } from "@/stores/library";
+import { useMeStore } from "@/stores/me";
 import { fromDeezerTrack, usePlayerStore, type PlayerTrack } from "@/stores/player";
+import { useTouchMode } from "@/use/touch";
 import { sendAddToQueue } from "@/utils/downloads";
 import { emitter } from "@/utils/emitter";
 import { formatTime } from "@/utils/format";
@@ -15,6 +17,8 @@ import { useI18n } from "vue-i18n";
 const { t } = useI18n();
 const library = useLibraryStore();
 const player = usePlayerStore();
+const me = useMeStore();
+const touch = useTouchMode();
 
 const title = ref("");
 const metadata = ref("");
@@ -205,6 +209,11 @@ function toggleAll() {
 	const v = !allSelected.value;
 	rows.value.forEach((x: any) => (x.selected = v));
 }
+function openMenu(track: any) {
+	const p = playable.value[rows.value.indexOf(track)];
+	if (p) me.openMenu(p);
+	else download(linkOf(track)); // no preview to play: the only useful action left
+}
 const isCurrent = (i: number) => !!playable.value[i] && player.current?.key === playable.value[i]!.key;
 
 onMounted(() => {
@@ -289,7 +298,9 @@ onBeforeUnmount(() => {
 						'is-current': isCurrent(rows.indexOf(track)),
 						'no-album': type === 'album',
 					}"
-					@dblclick="playFrom(rows.indexOf(track))"
+					@click="touch && playFrom(rows.indexOf(track))"
+					@dblclick="!touch && playFrom(rows.indexOf(track))"
+					@contextmenu.prevent="openMenu(track)"
 				>
 					<span class="c-check" @click.stop>
 						<input v-model="track.selected" type="checkbox" />
@@ -328,6 +339,13 @@ onBeforeUnmount(() => {
 						<span v-if="isOwned(track)" class="dj-owned" title="Already in your library — will be skipped when downloading">
 							<DjIcon name="check" :size="14" /> In Library
 						</span>
+						<span class="dj-dz__sub truncate">
+							<template v-if="type === 'spotifyPlaylist'">{{ track.artists?.[0]?.name }}</template>
+							<template v-else>
+								{{ track.artist?.name }}<template v-if="type !== 'album' && track.album?.title"> · {{ track.album.title }}</template>
+							</template>
+							<template v-if="!playable[rows.indexOf(track)]"> · no preview</template>
+						</span>
 					</span>
 					<template v-if="type === 'spotifyPlaylist'">
 						<span class="c-artist truncate">{{ track.artists?.[0]?.name }}</span>
@@ -365,6 +383,9 @@ onBeforeUnmount(() => {
 							<DjIcon name="download" :size="16" />
 						</button>
 					</span>
+					<button class="dj-iconbtn dj-iconbtn--sm dj-dz__more" title="More" @click.stop="openMenu(track)">
+						<DjIcon name="more" :size="18" />
+					</button>
 				</div>
 			</template>
 		</div>
@@ -403,7 +424,16 @@ onBeforeUnmount(() => {
 }
 .dj-dz {
 	font-size: 13px;
-	--cols: 28px 36px minmax(150px, 2fr) minmax(100px, 1.2fr) minmax(100px, 1.2fr) 52px 70px;
+	--cols: 28px 36px minmax(150px, 2fr) minmax(100px, 1.2fr) minmax(100px, 1.2fr) 52px 70px 30px;
+}
+.dj-dz__sub {
+	display: none;
+}
+.dj-dz__more {
+	opacity: 0.5;
+}
+.dj-dz__row:hover .dj-dz__more {
+	opacity: 1;
 }
 .dj-dz__head,
 .dj-dz__row {
@@ -415,7 +445,7 @@ onBeforeUnmount(() => {
 }
 .dj-dz__row.no-album,
 .dj-dz__head.no-album {
-	grid-template-columns: 28px 36px minmax(150px, 2fr) minmax(100px, 1.2fr) 52px 70px;
+	grid-template-columns: 28px 36px minmax(150px, 2fr) minmax(100px, 1.2fr) 52px 70px 30px;
 }
 .dj-dzlist .dj-dz__head {
 	height: 30px;
@@ -493,7 +523,7 @@ onBeforeUnmount(() => {
 }
 @media (max-width: 900px) {
 	.dj-dz {
-		--cols: 28px 36px minmax(140px, 1fr) 52px 60px;
+		--cols: 28px 36px minmax(140px, 1fr) 52px 60px 30px;
 	}
 	.dj-dz .c-artist,
 	.dj-dz .c-album,
@@ -504,6 +534,60 @@ onBeforeUnmount(() => {
 	.dj-dz__row.no-album,
 	.dj-dz__head.no-album {
 		grid-template-columns: var(--cols);
+	}
+}
+/* phones: number, title with artist underneath, "…" — tap a row to play */
+@media (max-width: 767px) {
+	.dj-dz,
+	.dj-dz__row.no-album {
+		--cols: 26px minmax(0, 1fr) 44px;
+		grid-template-columns: var(--cols);
+	}
+	.dj-dz__head,
+	.dj-dz .c-check,
+	.dj-dz .c-dur,
+	.dj-dz .c-actions {
+		display: none !important;
+	}
+	.dj-dz__row {
+		height: 58px;
+		gap: 10px;
+		padding: 0 2px;
+		-webkit-tap-highlight-color: transparent;
+	}
+	.dj-dz__row:hover {
+		background: transparent;
+	}
+	.dj-dz__row:active {
+		background: var(--hover-bg);
+	}
+	.dj-dz__row .c-title {
+		display: block;
+		font-size: 14.5px;
+		font-weight: 500;
+		line-height: 1.3;
+	}
+	.dj-dz__row .dj-owned {
+		margin-left: 4px;
+		font-size: 10px;
+	}
+	.dj-dz__sub {
+		display: block;
+		font-size: 12.5px;
+		font-weight: 400;
+		color: var(--text-secondary);
+	}
+	.dj-dz__more {
+		opacity: 1;
+		width: 44px !important;
+		height: 44px !important;
+		border-radius: 8px !important;
+	}
+	.dj-dz__row:hover .dj-dz__play {
+		display: none;
+	}
+	.dj-dz__row:hover .dj-dz__n {
+		display: inline;
 	}
 }
 </style>

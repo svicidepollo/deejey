@@ -220,9 +220,24 @@ function more(t: PlayerTrack) {
 	.dj-songs__love.is-on {
 		display: inline-flex;
 	}
+	/* the ⋯ button covers the full row height so a near-miss doesn't play the song */
+	.dj-songs__row {
+		align-items: stretch;
+		padding-right: 0;
+	}
+	.dj-songs__lead,
+	.dj-songs__text {
+		align-self: center;
+	}
+	.dj-songs__love {
+		align-self: center;
+	}
 	.dj-songs__more {
-		width: 36px !important;
-		height: 36px !important;
+		width: 44px !important;
+		height: auto !important;
+		min-height: 44px;
+		margin: -6px 0;
+		border-radius: 8px !important;
 	}
 }
 </style>
