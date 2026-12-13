@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import DjArtwork from "@/components/player/DjArtwork.vue";
 import DjIcon from "@/components/player/DjIcon.vue";
+import { useAuthStore } from "@/stores/auth";
+import { useLibraryStore } from "@/stores/library";
 import { fromLibraryTrack, usePlayerStore } from "@/stores/player";
 import { formatTime } from "@/utils/format";
 import { libraryCoverUrl } from "@/utils/media-urls";
@@ -21,6 +23,8 @@ const props = withDefaults(
 const emit = defineEmits<{ (e: "sort", key: SortKey): void }>();
 
 const player = usePlayerStore();
+const library = useLibraryStore();
+const auth = useAuthStore();
 const limit = ref(props.pageSize);
 const sentinel = ref<HTMLElement | null>(null);
 let observer: IntersectionObserver | null = null;
@@ -82,6 +86,7 @@ function sortArrow(k: SortKey) {
 				class="dj-tt__row"
 				:class="{ 'is-current': isCurrent(t), 'is-playing': isCurrent(t) && player.isPlaying }"
 				@dblclick="play(i)"
+				@contextmenu.prevent="library.openInfo(t.id)"
 			>
 				<div class="c-lead">
 					<template v-if="mode === 'songs'">
@@ -120,6 +125,17 @@ function sortArrow(k: SortKey) {
 					<button class="dj-iconbtn dj-iconbtn--sm" title="Add to Queue" @click="player.addToQueue(fromLibraryTrack(t))">
 						<DjIcon name="addQueue" :size="16" />
 					</button>
+					<button class="dj-iconbtn dj-iconbtn--sm" title="Get Info" @click="library.openInfo(t.id)">
+						<i class="material-icons" style="font-size: 17px">info_outline</i>
+					</button>
+					<button
+						v-if="auth.canDelete"
+						class="dj-iconbtn dj-iconbtn--sm dj-tt__del"
+						title="Delete from Drive"
+						@click="library.deleteTracks([t])"
+					>
+						<i class="material-icons" style="font-size: 17px">delete_outline</i>
+					</button>
 				</div>
 			</div>
 		</template>
@@ -130,10 +146,13 @@ function sortArrow(k: SortKey) {
 <style>
 .dj-tt {
 	font-size: 13px;
-	--cols: 44px minmax(160px, 2.2fr) minmax(110px, 1.4fr) minmax(110px, 1.4fr) minmax(70px, 0.7fr) 56px 70px;
+	--cols: 44px minmax(160px, 2.2fr) minmax(110px, 1.4fr) minmax(110px, 1.4fr) minmax(70px, 0.7fr) 56px 136px;
 }
 .dj-tt--album {
-	--cols: 40px minmax(160px, 1fr) 70px 56px 70px;
+	--cols: 40px minmax(160px, 1fr) 70px 56px 136px;
+}
+.dj-tt__del:hover {
+	color: #ff4d64 !important;
 }
 .dj-tt__head,
 .dj-tt__row {

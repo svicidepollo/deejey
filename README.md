@@ -11,7 +11,15 @@ Deejey is built on [deemix](https://github.com/bambanah/deemix), and adds a libr
 - Marks songs you own with **In Library** badges. Album pages show how much of the album you have ("7 of 12 songs already in your library") and a **Download Missing** button.
 - **Skips songs you already own when downloading.** This is on by default and you can turn it off in Library Settings.
 - Rescans automatically after downloads finish, and on a schedule you set.
-- Has a Duplicates view for songs that are in your library more than once.
+- Has a Duplicates view for songs that are in your library more than once. It marks the best-quality copy and has **Keep Only This**.
+- **Get Info** on any song (its button, or right-click the row) shows its file path, format, bitrate and other copies.
+- **Delete from Drive** works on any song, duplicate or whole album. It always asks first, and it permanently deletes the file (plus its `.lrc`, and any folder left with only artwork).
+
+**Accounts & security**
+- Every visitor has to sign in. Nothing is reachable without an account, including the API, music streams and the live connection.
+- **The first person to open Deejey creates the master account.** The master adds and deletes accounts, resets passwords, chooses who may delete files, and is the only one who can change library folders.
+- Passwords are stored as salted scrypt hashes. Sign-ins last 30 days and survive restarts. Too many wrong passwords locks out that username from that IP for 15 minutes.
+- Lost the master password? Stop Deejey, delete `users.json` from the config folder, and start it again. The next visitor sets up a new master.
 
 **Built-in player**
 - Plays your local files at full quality and Deezer previews (30 s), all in one queue.
@@ -77,11 +85,17 @@ Every `DEEJEY_*` variable also accepts the old `DEEMIX_*` name.
 | `DEEJEY_SERVER_PORT` | `6595` | HTTP port |
 | `DEEJEY_HOST` | `127.0.0.1` | Bind address (use `0.0.0.0` to expose it on your network) |
 | `DEEJEY_SINGLE_USER` | `false` | Single-user mode: one shared login for every client |
-| `DEEJEY_UPDATE_URL` | unset | Optional URL of a `package.json` to check for new versions |
+| `DEEJEY_GITHUB_REPO` | `svicidepollo/deejey` | Repo the update check reads (`owner/name`) |
+| `DEEJEY_UPDATE_URL` | unset | Check this `package.json` URL instead of GitHub |
+| `DEEJEY_TRUST_PROXY` | `loopback, linklocal, uniquelocal` | Which reverse proxies to trust for `X-Forwarded-*` (Express `trust proxy`) |
 
-## Logging in
+## Updates
 
-Downloading needs a Deezer ARL cookie, the same as deemix. Previews, the library and the player all work without one.
+Deejey checks GitHub on startup (Settings → Other → "Check for updates on startup"), and you can check by hand on the **About** page. It uses the newest GitHub Release if there is one. Otherwise it uses the `version` in `packages/webui/package.json` on `main`. To ship an update, bump that version and push, or publish a release tagged `vX.Y.Z`. Every install on an older version then shows an update badge.
+
+## Deezer login
+
+Downloading needs a Deezer ARL cookie, the same as deemix. Previews, the library and the player all work without one. This is separate from your Deejey account.
 
 ## Credits & license
 

@@ -11,7 +11,7 @@ import { flags } from "@/utils/flags";
 import { socket } from "@/utils/socket";
 import { toast } from "@/utils/toasts";
 import { copyToClipboard } from "@/utils/utils";
-import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
 const loginStore = useLoginStore(pinia);
@@ -36,6 +36,18 @@ const appInfoRef = reactive({
 	showSearchButton: appInfoStore.showSearchButton,
 	previewVolume: appInfoStore.previewVolume,
 });
+// Appearance options apply (and are remembered) the moment they're toggled —
+// they're per-browser, so they don't need the Save button.
+watch(
+	() => ({ ...appInfoRef }),
+	(v) => {
+		appInfoStore.setSlimDownloads(v.hasSlimDownloads);
+		appInfoStore.setSlimSidebar(v.hasSlimSidebar);
+		appInfoStore.setShowBitrateTags(v.showBitrateTags);
+		appInfoStore.setShowSearchButton(v.showSearchButton);
+		appInfoStore.setPreviewVolume(v.previewVolume);
+	}
+);
 const settings = ref<any>(initialSettings);
 const lastSettings = ref<any>(initialSettings);
 const defaultSettings = ref({});

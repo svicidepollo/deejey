@@ -95,26 +95,57 @@ export class DeemixApp {
 		return this.deezerAvailable;
 	}
 
+	/**
+	 * Deejey update check against the GitHub repo (default svicidepollo/deejey,
+	 * override with DEEJEY_GITHUB_REPO=owner/name). Uses the newest GitHub
+	 * Release if there is one, otherwise the version in packages/webui/package.json
+	 * on the main branch. DEEJEY_UPDATE_URL can point at any package.json instead.
+	 * Results are cached for an hour to stay well inside GitHub's rate limits.
+	 */
 	async getLatestVersion(force = false): Promise<string | null> {
-		if (this.latestVersion === null || force) {
-			// Deejey: only check for updates when DEEJEY_UPDATE_URL points at a
-			// package.json (e.g. the raw URL of your own repo's packages/webui/package.json)
-			const updateUrl = process.env.DEEJEY_UPDATE_URL;
-			if (!updateUrl) {
-				this.latestVersion = GUI_VERSION ?? WEBUI_PACKAGE_VERSION;
-				return this.latestVersion;
-			}
+		const stale = Date.now() - this.latestCheckedAt > 60 * 60 * 1000;
+		if (this.latestVersion === null || force || stale) {
+			const repo = DeemixApp.githubRepo();
+			const headers = { "User-Agent": "Deejey-update-check", Accept: "application/vnd.github+json" };
+			const opts = { headers, timeout: { request: 10_000 }, retry: { limit: 1 } };
+			let version: string | null = null;
+			this.latestReleaseUrl = `https://github.com/${repo}/releases`;
 			try {
-				const responseJson = await got.get(updateUrl).json();
-				this.latestVersion = JSON.parse(JSON.stringify(responseJson)).version;
-			} catch (e) {
-				logger.error(e);
+				if (process.env.DEEJEY_UPDATE_URL) {
+					version = ((await got.get(process.env.DEEJEY_UPDATE_URL, opts).json()) as any).version ?? null;
+				} else {
+					try {
+						const rel: any = await got.get(`https://api.github.com/repos/${repo}/releases/latest`, opts).json();
+						version = String(rel.tag_name ?? "").replace(/^[^\d]*/, "") || null;
+						if (rel.html_url) this.latestReleaseUrl = rel.html_url;
+					} catch {
+						// no releases yet → fall back to the version on the main branch
+					}
+					if (!version) {
+						const pkg: any = await got
+							.get(`https://raw.githubusercontent.com/${repo}/main/packages/webui/package.json`, opts)
+							.json();
+						version = pkg.version ?? null;
+						this.latestReleaseUrl = `https://github.com/${repo}`;
+					}
+				}
+				this.latestVersion = version ?? "NotFound";
+			} catch (e: any) {
+				logger.warn(`Update check failed: ${e?.message ?? e}`);
 				this.latestVersion = "NotFound";
-				return this.latestVersion;
 			}
+			this.latestCheckedAt = Date.now();
 		}
 		return this.latestVersion;
 	}
+
+	static githubRepo() {
+		const repo = process.env.DEEJEY_GITHUB_REPO ?? "svicidepollo/deejey";
+		return /^[\w.-]+\/[\w.-]+$/.test(repo) ? repo : "svicidepollo/deejey";
+	}
+
+	latestCheckedAt = 0;
+	latestReleaseUrl: string | null = null;
 
 	parseVersion(version: string | null): any {
 		if (version === null || version === "continuous" || version === "NotFound")
@@ -136,15 +167,18 @@ export class DeemixApp {
 	}
 
 	isUpdateAvailable(): boolean {
-		return (
-			this.latestVersion.localeCompare(
-				GUI_VERSION ?? WEBUI_PACKAGE_VERSION,
-				undefined,
-				{
-					numeric: true,
-				}
-			) === 1
-		);
+		const latest = DeemixApp.semver(this.latestVersion);
+		const current = DeemixApp.semver(GUI_VERSION ?? WEBUI_PACKAGE_VERSION);
+		if (!latest || !current) return false;
+		for (let i = 0; i < 3; i++) {
+			if (latest[i] !== current[i]) return latest[i] > current[i];
+		}
+		return false;
+	}
+
+	static semver(v: string | null | undefined): [number, number, number] | null {
+		const m = String(v ?? "").match(/(\d+)\.(\d+)\.(\d+)/);
+		return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
 	}
 
 	getSettings() {

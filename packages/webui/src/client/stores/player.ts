@@ -341,6 +341,34 @@ export const usePlayerStore = defineStore("player", {
 			this.persist();
 		},
 
+		/** Takes library tracks that are about to be deleted out of the queue (and stops them if playing). */
+		releaseLibraryTracks(ids: Set<string>) {
+			const cur = this.current;
+			if (cur?.libId && ids.has(cur.libId)) {
+				engine.audio.pause();
+				engine.audio.removeAttribute("src");
+				engine.audio.load(); // closes the HTTP stream so the file isn't held open
+				this.isPlaying = false;
+			}
+			const keepCurrent = cur && !(cur.libId && ids.has(cur.libId));
+			const next: PlayerTrack[] = [];
+			let newIndex = 0;
+			this.queue.forEach((t, i) => {
+				if (t.libId && ids.has(t.libId)) return;
+				if (i === this.index && keepCurrent) newIndex = next.length;
+				else if (i < this.index) newIndex = next.length; // nearest surviving track before
+				next.push(t);
+			});
+			this.queue = next;
+			this.index = Math.min(newIndex, Math.max(0, next.length - 1));
+			if (!keepCurrent) {
+				this.currentTime = 0;
+				this.duration = this.current?.duration ?? 0;
+				this.updateMediaSession();
+			}
+			this.persist();
+		},
+
 		moveInQueue(from: number, to: number) {
 			if (from === this.index || to <= this.index || to >= this.queue.length) return;
 			const [t] = this.queue.splice(from, 1);

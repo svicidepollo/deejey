@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, useAttrs } from "vue";
 import { useI18n } from "vue-i18n";
 
 const { t } = useI18n();
@@ -11,30 +12,43 @@ interface Props {
 }
 
 defineProps<Props>();
+defineOptions({ inheritAttrs: false });
+
+// class/style size the container; everything else (the @click that queues a
+// download) belongs to the download button only.
+const attrs = useAttrs();
+const rootAttrs = computed(() => ({ class: attrs.class, style: attrs.style }) as Record<string, any>);
+const buttonAttrs = computed(() => {
+	const { class: _c, style: _s, ...rest } = attrs;
+	return rest;
+});
 </script>
 
 <template>
-	<div class="cover-container group relative">
+	<!--
+		Deejey: clicking the artwork opens the item (the parent's router-link).
+		Downloading is a small button in the corner instead of covering the whole
+		picture, so a click on an artist no longer queues their entire discography.
+	-->
+	<div class="cover-container group relative" v-bind="rootAttrs">
 		<img
 			aria-hidden="true"
 			class="coverart block w-full opacity-100"
 			:class="{ rounded: isRounded, 'rounded-full': isCircle }"
 			:src="cover"
+			loading="lazy"
 		/>
 
 		<button
-			role="button"
-			aria-label="download"
+			type="button"
+			:aria-label="t('globals.download_hint')"
+			:title="t('globals.download_hint')"
 			:data-link="link"
-			class="download_overlay hover:bg-primary absolute rounded-full border-0 bg-black p-0 text-center opacity-0"
-			tabindex="0"
-			v-bind="$attrs"
+			class="download_overlay"
+			:class="{ 'download_overlay--circle': isCircle }"
+			v-bind="buttonAttrs"
 		>
-			<i
-				class="material-icons cursor-pointer text-white"
-				:title="t('globals.download_hint')"
-				>get_app</i
-			>
+			<i class="material-icons">get_app</i>
 		</button>
 	</div>
 </template>
@@ -47,30 +61,52 @@ defineProps<Props>();
 }
 .cover-container .coverart {
 	backface-visibility: hidden;
-	transition: 0.5s ease;
+	transition: filter 0.2s ease;
 	height: auto;
 }
-.cover-container .download_overlay {
-	top: 50%;
-	left: 50%;
-	transform: translate(-50%, -50%);
-	transition: 0.5s ease;
-	opacity: 0;
-	min-width: 2rem;
-	height: 2.75rem;
-	text-align: center;
-}
-.cover-container .download_overlay i {
-	padding: 0.625rem;
-}
-.cover-container .download_overlay:focus {
-	opacity: 1;
-}
 .cover-container:hover .coverart {
-	opacity: 0.75;
+	filter: brightness(0.85);
 }
-.cover-container:hover .download_overlay {
-	opacity: 1;
+.download_overlay {
+	position: absolute;
+	right: 8px;
+	bottom: 8px;
+	width: 34px;
+	height: 34px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
 	border: 0;
+	border-radius: 50%;
+	background: var(--accent, #fa2d48);
+	color: #fff;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+	opacity: 0;
+	transform: scale(0.9);
+	transition:
+		opacity 0.15s ease,
+		transform 0.15s ease;
+	cursor: pointer;
+}
+.download_overlay--circle {
+	right: 14px;
+	bottom: 14px;
+}
+.download_overlay i {
+	font-size: 20px;
+}
+.cover-container:hover .download_overlay,
+.download_overlay:focus-visible {
+	opacity: 1;
+	transform: scale(1);
+}
+.download_overlay:hover {
+	transform: scale(1.08);
+}
+@media (hover: none) {
+	.download_overlay {
+		opacity: 1;
+		transform: scale(1);
+	}
 }
 </style>

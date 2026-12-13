@@ -1,4 +1,6 @@
 import { configFolder, DeemixApp } from "@/deemixApp.js";
+import { registerAuth, userForUpgrade } from "@/auth/index.js";
+import { UserStore } from "@/auth/users.js";
 import { Library } from "@/library/library.js";
 import { registerLibraryApis } from "@/library/routes.js";
 import { logger, removeOldLogs } from "@/helpers/logger.js";
@@ -79,6 +81,10 @@ listener.send = (key: string, data?: any) => {
 };
 
 /* === Middlewares === */
+// Behind a reverse proxy (Nginx, Caddy, Cloudflare tunnel…) trust X-Forwarded-* from
+// private-network proxies so cookies get the Secure flag on HTTPS and IPs are logged right.
+app.set("trust proxy", env("TRUST_PROXY") ?? "loopback, linklocal, uniquelocal");
+app.disable("x-powered-by");
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 app.use(cookieParser());
@@ -98,6 +104,17 @@ if (process.env.NODE_ENV === "development") {
 	app.use(morgan("dev"));
 }
 
+/* === Sign-in wall (Deejey accounts) — must come before every other API === */
+const users = new UserStore(configFolder);
+registerAuth(app, users, {
+	onSessionsRevoked: (userId) => {
+		// Drop live connections of a deleted account / changed password
+		wss?.clients.forEach((client) => {
+			if ((client as any).deejeyUserId === userId) client.close(4001, "Signed out");
+		});
+	},
+});
+
 /* === Routes === */
 app.use("/", indexRouter);
 
@@ -114,7 +131,19 @@ const server = app.listen({
 	port: normalizePort(serverPort),
 	host: deemixHost,
 });
-const wss = new WebSocketServer({ server });
+const wss: WebSocketServer = new WebSocketServer({
+	server,
+	// Only signed-in browsers may open the live connection
+	verifyClient: (info, done) => {
+		const user = userForUpgrade(users, info.req);
+		if (!user) return done(false, 401, "Not signed in");
+		(info.req as any).deejeyUserId = user.id;
+		done(true);
+	},
+});
+wss.on("connection", (ws, req) => {
+	(ws as any).deejeyUserId = (req as any).deejeyUserId;
+});
 
 if (process.env.NODE_ENV === "production") {
 	const publicPath = join(dirname(fileURLToPath(import.meta.url)), "public");
@@ -137,4 +166,4 @@ server.on("listening", () => {
 /* === Remove Old logs files === */
 removeOldLogs(5);
 
-export { app, deemixApp, library, server };
+export { app, deemixApp, library, server, users };

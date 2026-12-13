@@ -35,6 +35,7 @@ export const navSections: NavSection[] = [
 		items: [
 			{ name: "library-settings", routerName: "Library Settings", icon: "library_music", label: "Library Folders" },
 			{ name: "settings", routerName: "Settings", icon: "settings", label: "Settings" },
+			{ name: "accounts", routerName: "Accounts", icon: "manage_accounts", label: "Accounts" },
 			{ name: "about", routerName: "About", icon: "info", label: "About" },
 		],
 	},

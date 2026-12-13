@@ -7,6 +7,10 @@ interface AppInfoState {
 	guiVersion?: string;
 	latestVersion?: string;
 	updateAvailable: boolean;
+	releaseUrl?: string;
+	repoUrl?: string;
+	updateCheckFailed?: boolean;
+	updateCheckedAt?: number;
 	previewVolume: number;
 	hasSlimDownloads: boolean;
 	hasSlimSidebar: boolean;
@@ -33,9 +37,13 @@ export const useAppInfoStore = defineStore("appInfo", {
 			this.deemixVersion = payload.deemixVersion;
 			this.guiVersion = payload.guiVersion;
 		},
-		setUpdateInfo(payload: AppInfoState) {
+		setUpdateInfo(payload: any) {
 			this.latestVersion = payload.latestVersion;
 			this.updateAvailable = payload.updateAvailable;
+			this.releaseUrl = payload.releaseUrl;
+			this.repoUrl = payload.repoUrl;
+			this.updateCheckFailed = !!payload.checkFailed;
+			this.updateCheckedAt = payload.checkedAt;
 		},
 		setPreviewVolume(previewVolume: number) {
 			this.previewVolume = previewVolume;

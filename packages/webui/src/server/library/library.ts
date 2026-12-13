@@ -1,8 +1,9 @@
 import { logger } from "@/helpers/logger.js";
 import { createHash } from "crypto";
 import fs from "fs";
-import { basename, dirname, extname, join, resolve } from "path";
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "path";
 import {
+	cleanTag,
 	normAlbum,
 	normArtist,
 	normIsrc,
@@ -192,7 +193,18 @@ export class Library {
 	private loadIndex() {
 		try {
 			const raw = JSON.parse(fs.readFileSync(this.indexFile, "utf-8"));
-			for (const t of raw.tracks as LibraryTrack[]) this.tracks.set(t.id, t);
+			for (const t of raw.tracks as LibraryTrack[]) {
+				// Indexes written before v2 may hold NUL-separated / mis-decoded tag text
+				if ((raw.version ?? 1) < 2) {
+					t.title = cleanTag(t.title);
+					t.artist = cleanTag(t.artist) || "Unknown Artist";
+					t.albumArtist = albumArtistFrom(t.albumArtist) || primaryArtist(t.artist);
+					t.album = cleanTag(t.album);
+					t.genre = cleanTag(t.genre);
+					t.albumId = hashId(`${normArtist(t.albumArtist)}|${normAlbum(t.album)}|${dirname(t.path)}`);
+				}
+				this.tracks.set(t.id, t);
+			}
 			this.status.lastScan = raw.lastScan ?? null;
 			this.rebuildIndexes();
 			logger.info(`Library: loaded ${this.tracks.size} tracks from index`);
@@ -203,7 +215,7 @@ export class Library {
 
 	private saveIndex() {
 		const data = {
-			version: 1,
+			version: 2,
 			lastScan: this.status.lastScan,
 			tracks: [...this.tracks.values()],
 		};
@@ -545,9 +557,119 @@ export class Library {
 		}
 		return null;
 	}
+
+	/** Full details for the "Get Info" panel */
+	getTrackInfo(id: string) {
+		const t = this.tracks.get(id);
+		if (!t) return null;
+		const root = this.rootFor(t.path);
+		const album = this.albums.get(t.albumId);
+		return {
+			...slimTrack(t),
+			path: t.path,
+			folder: dirname(t.path),
+			relativePath: root ? relative(root, t.path) : t.path,
+			libraryFolder: root,
+			modifiedAt: t.mtime,
+			artistId: hashId(normArtist(t.albumArtist || primaryArtist(t.artist))),
+			albumTrackCount: album?.trackCount ?? null,
+			hasFolderCover: !!this.coverFileFor(t.id),
+			duplicates: this.duplicatesOf(t).map((d) => d.id),
+		};
+	}
+
+	private duplicatesOf(t: LibraryTrack) {
+		const key = `${normArtist(primaryArtist(t.artist))}|${normTitle(t.title)}`;
+		return (this.byTitleArtist.get(key) ?? [])
+			.filter((id) => id !== t.id)
+			.map((id) => this.tracks.get(id)!)
+			.filter((o) => o && Math.abs((o.duration || 0) - (t.duration || 0)) <= 3);
+	}
+
+	/** The configured library folder that contains `path`, or null if it is outside all of them */
+	private rootFor(path: string): string | null {
+		const full = resolve(path);
+		for (const folder of this.config.folders) {
+			const root = resolve(folder);
+			const rel = relative(root, full);
+			if (rel && !rel.startsWith("..") && !isAbsolute(rel)) return root;
+		}
+		return null;
+	}
+
+	/**
+	 * Permanently deletes audio files from disk (plus their .lrc sidecar). When a
+	 * folder is left with nothing but artwork it is removed too, up to — never
+	 * including — the library folder itself.
+	 */
+	async deleteTracks(ids: string[]) {
+		const deleted: string[] = [];
+		const failed: { id: string; error: string }[] = [];
+
+		for (const id of ids) {
+			const t = this.tracks.get(id);
+			if (!t) {
+				failed.push({ id, error: "Not in library" });
+				continue;
+			}
+			const root = this.rootFor(t.path);
+			if (!root) {
+				failed.push({ id, error: "File is outside your library folders" });
+				continue;
+			}
+			try {
+				await fs.promises.unlink(t.path).catch((e) => {
+					if (e?.code !== "ENOENT") throw e; // already gone: just drop it from the index
+				});
+				await fs.promises.unlink(lrcPathFor(t.path)).catch(() => {});
+				coverPruneDirs(dirname(t.path), root);
+				this.tracks.delete(id);
+				deleted.push(id);
+				logger.info(`Library: deleted ${t.path}`);
+			} catch (e: any) {
+				logger.error(`Library: could not delete ${t.path}: ${e?.message}`);
+				failed.push({ id, error: e?.code === "EACCES" || e?.code === "EPERM" ? "Permission denied" : e?.message ?? "Failed" });
+			}
+		}
+
+		if (deleted.length) {
+			this.rebuildIndexes();
+			this.saveIndex();
+			this.emit("libraryUpdated", this.getStats());
+		}
+		return { deleted, failed };
+	}
 }
 
 /* ---------- helpers ---------- */
+
+const ARTWORK_FILE = /\.(jpe?g|png|webp|gif|bmp)$|^(desktop\.ini|thumbs\.db|\.ds_store)$/i;
+
+/** Removes `dir` (and then its parents) while they only hold artwork/junk files. Stops at `root`. */
+function coverPruneDirs(dir: string, root: string) {
+	let current = resolve(dir);
+	const stop = resolve(root);
+	const inside = (p: string) => {
+		const rel = relative(stop, p);
+		return !!rel && !rel.startsWith("..") && !isAbsolute(rel);
+	};
+	while (inside(current)) {
+		let entries: string[];
+		try {
+			entries = fs.readdirSync(current);
+		} catch {
+			return;
+		}
+		if (!entries.every((e) => ARTWORK_FILE.test(e))) return;
+		try {
+			for (const e of entries) fs.unlinkSync(join(current, e));
+			fs.rmdirSync(current);
+		} catch {
+			return;
+		}
+		current = dirname(current);
+	}
+}
 
 export function lrcPathFor(path: string) {
 	return path.slice(0, path.length - extname(path).length) + ".lrc";
@@ -580,6 +702,13 @@ function first<T>(v: T | T[] | undefined): T | undefined {
 	return Array.isArray(v) ? v[0] : v;
 }
 
+/** A multi-value album-artist tag ("T-Pain\0Lil Wayne") files the album under its first artist. */
+function albumArtistFrom(v: unknown): string {
+	if (v === undefined || v === null) return "";
+	const s = String(v);
+	return cleanTag(s.includes("\u0000") ? s.split("\u0000").find((x) => x.trim()) : s);
+}
+
 function buildTrack(
 	f: { path: string; size: number; mtime: number },
 	meta: any,
@@ -593,10 +722,18 @@ function buildTrack(
 		? [fileName.split(" - ")[0], fileName.split(" - ").slice(1).join(" - ")]
 		: ["", fileName];
 
+	// Prefer the multi-value `artists` list when the single `artist` field is just
+	// those values glued together with NULs (ID3v2.4 / deemix style).
+	const rawArtist = String(c.artist ?? "");
 	const artist =
-		c.artist || (Array.isArray(c.artists) ? c.artists.join(", ") : "") || fnArtist || "Unknown Artist";
-	const albumArtist = c.albumartist || primaryArtist(artist);
-	const album = c.album || basename(dirname(f.path));
+		(rawArtist.includes("\u0000") && Array.isArray(c.artists) && c.artists.length
+			? cleanTag(c.artists)
+			: cleanTag(rawArtist)) ||
+		cleanTag(c.artists) ||
+		cleanTag(fnArtist) ||
+		"Unknown Artist";
+	const albumArtist = albumArtistFrom(c.albumartist) || primaryArtist(artist);
+	const album = cleanTag(c.album) || basename(dirname(f.path));
 
 	return {
 		id: hashId(f.path),
@@ -604,7 +741,7 @@ function buildTrack(
 		size: f.size,
 		mtime: f.mtime,
 		addedAt: prev?.addedAt ?? f.mtime,
-		title: c.title || fnTitle.replace(/^\d+[\s.-]+/, ""),
+		title: cleanTag(c.title) || fnTitle.replace(/^\d+[\s.-]+/, ""),
 		artist,
 		albumArtist,
 		album,
@@ -612,7 +749,7 @@ function buildTrack(
 		trackNo: c.track?.no ?? null,
 		discNo: c.disk?.no ?? null,
 		year: c.year ?? null,
-		genre: first(c.genre) ?? "",
+		genre: cleanTag(first(c.genre)),
 		duration: Math.round((fmt.duration ?? 0) * 10) / 10,
 		isrc: first(c.isrc) ?? "",
 		format: (extname(f.path).slice(1) || fmt.container || "").toLowerCase(),

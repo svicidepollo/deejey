@@ -27,6 +27,7 @@ const LibraryAlbum = () => import("@/views/library/LibraryAlbum.vue");
 const LibraryArtist = () => import("@/views/library/LibraryArtist.vue");
 const LibrarySettings = () => import("@/views/library/LibrarySettings.vue");
 const LibraryDuplicates = () => import("@/views/library/LibraryDuplicates.vue");
+const AccountsView = () => import("@/views/AccountsView.vue");
 
 const routes: RouteRecordRaw[] = [
 	{
@@ -110,6 +111,12 @@ const routes: RouteRecordRaw[] = [
 		path: "/settings",
 		name: "Settings",
 		component: Settings,
+	},
+	{
+		path: "/accounts",
+		name: "Accounts",
+		component: AccountsView,
+		meta: { notKeepAlive: true },
 	},
 	{
 		path: "/search",

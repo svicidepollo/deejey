@@ -1,5 +1,10 @@
+import { pinia } from "@/stores";
+import { useAuthStore } from "@/stores/auth";
+import { confirmDialog } from "@/stores/dialog";
+import { usePlayerStore } from "@/stores/player";
 import { getJson, postJson } from "@/utils/media-urls";
 import { socket } from "@/utils/socket";
+import { toast } from "@/utils/toasts";
 import { defineStore } from "pinia";
 
 export interface ScanStatus {
@@ -45,6 +50,16 @@ interface State {
 	ownedTracks: Record<string, string>;
 	ownedAlbums: Record<string, { id: string; trackCount: number }>;
 	version: number;
+	/** Track shown in the "Get Info" sheet */
+	infoId: string | null;
+}
+
+export interface DeletableTrack {
+	id: string;
+	title: string;
+	artist?: string;
+	path?: string;
+	format?: string;
 }
 
 const knownTrackQueries = new Map<string, TrackMatchQuery>();
@@ -74,6 +89,7 @@ export const useLibraryStore = defineStore("library", {
 		ownedTracks: {},
 		ownedAlbums: {},
 		version: 0,
+		infoId: null,
 	}),
 	getters: {
 		isScanning: (s) => !!s.status?.scanning,
@@ -107,6 +123,59 @@ export const useLibraryStore = defineStore("library", {
 			const res = await postJson("library/settings", settings);
 			await this.refreshStats();
 			return res;
+		},
+
+		/* ----- info / delete ----- */
+		openInfo(id: string) {
+			this.infoId = id;
+		},
+		closeInfo() {
+			this.infoId = null;
+		},
+		/**
+		 * Asks for confirmation, then permanently deletes the files from the drive.
+		 * Resolves to the ids that were deleted.
+		 */
+		async deleteTracks(tracks: DeletableTrack[]): Promise<string[]> {
+			const auth = useAuthStore(pinia);
+			if (!tracks.length) return [];
+			if (!auth.canDelete) {
+				toast("Your account isn't allowed to delete files. Ask the master account.", "block");
+				return [];
+			}
+			const one = tracks.length === 1 ? tracks[0] : null;
+			const ok = await confirmDialog({
+				title: one ? `Delete “${one.title}” from the drive?` : `Delete ${tracks.length} songs from the drive?`,
+				message:
+					"The file" +
+					(one ? " is" : "s are") +
+					" permanently deleted from your music folder — not moved to a recycle bin. This can't be undone.",
+				detail: tracks
+					.slice(0, 12)
+					.map((t) => t.path ?? `${t.artist ? t.artist + " — " : ""}${t.title}`)
+					.join("\n") + (tracks.length > 12 ? `\n…and ${tracks.length - 12} more` : ""),
+				confirmLabel: one ? "Delete File" : `Delete ${tracks.length} Files`,
+				danger: true,
+			});
+			if (!ok) return [];
+
+			const ids = tracks.map((t) => t.id);
+			usePlayerStore(pinia).releaseLibraryTracks(new Set(ids));
+			try {
+				const res = await postJson<{ deleted: string[]; failed: { id: string; error: string }[] }>(
+					"library/delete",
+					{ ids }
+				);
+				if (res.deleted.length)
+					toast(res.deleted.length === 1 ? "Deleted 1 file" : `Deleted ${res.deleted.length} files`, "delete");
+				if (res.failed.length) toast(`Couldn't delete ${res.failed.length}: ${res.failed[0].error}`, "error");
+				if (this.infoId && res.deleted.includes(this.infoId)) this.infoId = null;
+				this.version++;
+				return res.deleted;
+			} catch (e: any) {
+				toast(`Delete failed: ${e?.message ?? e}`, "error");
+				return [];
+			}
 		},
 
 		/* ----- ownership ----- */

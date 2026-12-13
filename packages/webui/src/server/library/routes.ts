@@ -1,3 +1,4 @@
+import { canDeleteFiles, currentUser } from "@/auth/index.js";
 import { sessionDZ } from "@/deemixApp.js";
 import { logger } from "@/helpers/logger.js";
 import type { Application, Request, Response } from "express";
@@ -27,6 +28,9 @@ export function registerLibraryApis(app: Application, library: Library) {
 	});
 
 	app.post(api("/library/settings"), (req, res) => {
+		// Library folders decide what can be streamed and deleted, so only the master edits them
+		if (currentUser(req)?.role !== "master")
+			return res.status(403).send({ error: "Only the master account can change library settings" });
 		const { folders, lrclib, autoScanMinutes, matchByTitle, skipOwnedTracks } = req.body ?? {};
 		const partial: Record<string, unknown> = {};
 		if (Array.isArray(folders)) partial.folders = folders;
@@ -73,6 +77,24 @@ export function registerLibraryApis(app: Application, library: Library) {
 	});
 
 	app.get(api("/library/duplicates"), (_req, res) => res.send(library.findDuplicates()));
+
+	app.get(api("/library/track/:id"), (req, res) => {
+		const info = library.getTrackInfo(String(req.params.id));
+		if (!info) return res.status(404).send({ error: "Track not found" });
+		res.send(info);
+	});
+
+	/* ----- deleting files (master, or accounts the master allowed) ----- */
+
+	app.post(api("/library/delete"), async (req, res) => {
+		const user = currentUser(req);
+		if (!canDeleteFiles(user))
+			return res.status(403).send({ error: "Your account isn't allowed to delete files" });
+		const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(String).slice(0, 5000) : [];
+		if (!ids.length) return res.status(400).send({ error: "Nothing to delete" });
+		logger.info(`Library: ${user!.username} is deleting ${ids.length} file(s)`);
+		res.send(await library.deleteTracks(ids));
+	});
 
 	/* ----- ownership matching ----- */
 

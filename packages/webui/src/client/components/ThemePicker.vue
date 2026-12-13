@@ -1,23 +1,16 @@
 <script setup lang="ts">
-import { pinia } from "@/stores";
-import { useAppInfoStore } from "@/stores/appInfo";
 import { useTheme } from "@/use/theme";
-import { computed } from "vue";
 
 const { THEMES, currentTheme } = useTheme();
-const appInfoStore = useAppInfoStore(pinia);
-
-const hasSlimSidebar = computed(() => appInfoStore.hasSlimSidebar);
 </script>
 
 <template>
 	<div
-		class="flex items-center gap-2 pt-1"
-		:class="{ 'h-auto flex-col': hasSlimSidebar }"
+		class="dj-theme flex items-center gap-2 pt-1"
 		aria-label="theme selector"
 		role="link"
 	>
-		<span class="mr-auto text-[11px] font-semibold" style="color: var(--text-tertiary)">Appearance</span>
+		<span class="dj-theme-label mr-auto text-[11px] font-semibold" style="color: var(--text-tertiary)">Appearance</span>
 		<div
 			v-for="theme of THEMES"
 			:key="theme"

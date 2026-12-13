@@ -2,7 +2,9 @@
 import TheDownloadBar from "@/components/downloads/TheDownloadBar.vue";
 import BaseLoadingPlaceholder from "@/components/globals/BaseLoadingPlaceholder.vue";
 import DeezerWarning from "@/components/globals/DeezerWarning.vue";
+import TheConfirmDialog from "@/components/globals/TheConfirmDialog.vue";
 import TheContextMenu from "@/components/globals/TheContextMenu.vue";
+import TheTrackInfo from "@/components/library/TheTrackInfo.vue";
 import TheQualityModal from "@/components/globals/TheQualityModal.vue";
 import TheTrackPreview from "@/components/globals/TheTrackPreview.vue";
 import TheEqualizer from "@/components/player/TheEqualizer.vue";
@@ -90,6 +92,8 @@ onMounted(() => {
 		<TheEqualizer />
 
 		<TheContextMenu />
+		<TheTrackInfo />
+		<TheConfirmDialog />
 	</div>
 </template>
 

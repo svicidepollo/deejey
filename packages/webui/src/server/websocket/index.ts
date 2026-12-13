@@ -7,7 +7,12 @@ import wsModules from "./modules/index.js";
 export const registerWebsocket = (wss: WebSocketServer, deemix: DeemixApp) => {
 	wss.on("connection", (ws) => {
 		ws.on("message", (message) => {
-			const data = JSON.parse(message.toString());
+			let data: any;
+			try {
+				data = JSON.parse(message.toString());
+			} catch {
+				return;
+			}
 
 			wsModules.forEach((module) => {
 				if (data.key === module.eventName) {
