@@ -1,0 +1,21 @@
+services:
+  deejey:
+    container_name: deejey
+    build: .
+    # Or, once the GitHub Action has published it:
+    # image: ghcr.io/svicidepollo/deejey:latest
+    restart: unless-stopped
+    ports:
+      - "6595:6595"
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Etc/UTC
+    volumes:
+      # App settings, Deezer login, queue and the library index
+      - "${DEEJEY_CONFIG_PATH:-./config}:/config"
+      # Where downloads go. Point this at your existing music library so
+      # Deejey recognises the songs you already own.
+      - "${DEEJEY_MUSIC_PATH:-./music}:/downloads"
+      # Optional extra music folders (add "/music" under Library > Settings):
+      # - /path/to/more/music:/music:ro

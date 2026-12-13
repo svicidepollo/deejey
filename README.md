@@ -1,0 +1,90 @@
+# Deejey
+
+A self-hosted music downloader, library manager and player with an Apple Music–style interface.
+Deejey is built on [deemix](https://github.com/bambanah/deemix), and adds a library manager and a full player.
+
+## What Deejey adds to deemix
+
+**Your library, recognised**
+- Scans your existing music folders (MP3, FLAC, M4A/AAC, OGG/Opus, WAV, AIFF, WMA) and indexes them by tags. Rescans only read files that changed.
+- Matches Deezer search results, albums, artists, charts and favourites against what you already own, first by **ISRC** and then by artist, title and duration.
+- Marks songs you own with **In Library** badges. Album pages show how much of the album you have ("7 of 12 songs already in your library") and a **Download Missing** button.
+- **Skips songs you already own when downloading.** This is on by default and you can turn it off in Library Settings.
+- Rescans automatically after downloads finish, and on a schedule you set.
+- Has a Duplicates view for songs that are in your library more than once.
+
+**Built-in player**
+- Plays your local files at full quality and Deezer previews (30 s), all in one queue.
+- Shuffle, repeat, a Playing Next queue, and a full-screen Now Playing view.
+- Media keys and OS media controls work through the Media Session API.
+- **Lyrics:** time-synced, karaoke-style lyrics. Click a line to jump to it. Deejey looks for lyrics in this order: a `.lrc` file next to the song, lyrics embedded in the file's tags, Deezer (when you're logged in), then [LRCLIB](https://lrclib.net). You can turn off LRCLIB.
+- **18-band graphic equalizer** from 55 Hz to 20 kHz with ±12 dB per band, a preamp, a live response curve, 24 built-in presets and your own saved presets.
+
+**Apple Music–style UI**
+- Sidebar navigation, a "now playing" bar with an LCD display, album grids and artist pages.
+- Dark, light and purple themes.
+
+### Keyboard shortcuts
+
+| Key | Action |
+| --- | --- |
+| Space | Play / pause |
+| Ctrl + ← / → | Previous / next track |
+| Shift + ← / → | Seek 10 s |
+| Ctrl + ↑ / ↓ | Volume |
+| L | Toggle lyrics |
+| Q | Toggle Playing Next |
+| E | Equalizer |
+| F | Full-screen Now Playing |
+| Esc | Close overlay |
+
+## Running it
+
+### With Docker (recommended for a home server)
+
+```bash
+DEEJEY_CONFIG_PATH=./config DEEJEY_MUSIC_PATH=/path/to/your/music docker compose up -d --build
+```
+
+Then open `http://<server>:6595`.
+
+- Mount your **existing music library** as `/downloads`. Deejey indexes it and saves new downloads there.
+- You can mount more folders (read-only is fine) and add them under **Library → Settings**.
+
+A GitHub Actions workflow (`.github/workflows/docker.yml`) builds a multi-arch image and publishes it to `ghcr.io/<you>/<repo>` on every push to `main`.
+
+### From source
+
+Requires Node.js 24+ and pnpm (`corepack enable`).
+
+```bash
+pnpm install
+pnpm turbo run build --filter=deemix-webui...
+cd packages/webui
+NODE_ENV=production node dist/main.js
+```
+
+Then open `http://localhost:6595`.
+
+### Environment variables
+
+Every `DEEJEY_*` variable also accepts the old `DEEMIX_*` name.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `DEEJEY_DATA_DIR` | OS config dir / `deejey` | Settings, login, library index (`library.json`, `deejey.json`) |
+| `DEEJEY_MUSIC_DIR` | `~/Music/Deejey Music` | Download folder; it is also indexed as part of your library |
+| `DEEJEY_SERVER_PORT` | `6595` | HTTP port |
+| `DEEJEY_HOST` | `127.0.0.1` | Bind address (use `0.0.0.0` to expose it on your network) |
+| `DEEJEY_SINGLE_USER` | `false` | Single-user mode: one shared login for every client |
+| `DEEJEY_UPDATE_URL` | unset | Optional URL of a `package.json` to check for new versions |
+
+## Logging in
+
+Downloading needs a Deezer ARL cookie, the same as deemix. Previews, the library and the player all work without one.
+
+## Credits & license
+
+Deejey is a fork of [bambanah/deemix](https://github.com/bambanah/deemix), which descends from the original deemix project. Synced lyrics fallback by [LRCLIB](https://lrclib.net).
+
+Licensed under the **GNU GPL v3.0**; see [LICENSE.txt](LICENSE.txt). As a derivative of deemix, Deejey must stay under the GPL, and its source must stay available.

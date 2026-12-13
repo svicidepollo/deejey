@@ -1,0 +1,164 @@
+<script setup lang="ts">
+import TheDownloadBar from "@/components/downloads/TheDownloadBar.vue";
+import BaseLoadingPlaceholder from "@/components/globals/BaseLoadingPlaceholder.vue";
+import DeezerWarning from "@/components/globals/DeezerWarning.vue";
+import TheContextMenu from "@/components/globals/TheContextMenu.vue";
+import TheQualityModal from "@/components/globals/TheQualityModal.vue";
+import TheTrackPreview from "@/components/globals/TheTrackPreview.vue";
+import TheEqualizer from "@/components/player/TheEqualizer.vue";
+import TheNowPlaying from "@/components/player/TheNowPlaying.vue";
+import ThePlayerBar from "@/components/player/ThePlayerBar.vue";
+import TheSidePanel from "@/components/player/TheSidePanel.vue";
+import TheContent from "@/components/TheContent.vue";
+import TheSidebar from "@/components/TheSidebar.vue";
+import { pinia } from "@/stores";
+import { useAppInfoStore } from "@/stores/appInfo";
+import { useLibraryStore } from "@/stores/library";
+import { usePlayerStore } from "@/stores/player";
+import { registerPlayerShortcuts } from "@/utils/shortcuts";
+import { socket } from "@/utils/socket";
+import { onMounted, ref } from "vue";
+
+const appInfoStore = useAppInfoStore(pinia);
+const player = usePlayerStore(pinia);
+const library = useLibraryStore(pinia);
+
+const isSocketConnected = ref(false);
+const loadingText = ref("Connecting to local server...");
+
+function toggleMobileSidebar() {
+	appInfoStore.toggleMobileSidebar();
+}
+
+player.init();
+registerPlayerShortcuts(player);
+
+onMounted(() => {
+	isSocketConnected.value = socket.readyState === WebSocket.OPEN;
+
+	socket.addEventListener("open", () => {
+		isSocketConnected.value = true;
+	});
+
+	socket.addEventListener("error", (event) => {
+		console.error(event);
+		loadingText.value = "Couldn't connect to local server.";
+	});
+
+	library.init();
+});
+</script>
+
+<template>
+	<div id="app">
+		<div class="app-container">
+			<TheSidebar />
+
+			<div class="dj-main">
+				<ThePlayerBar />
+				<div class="mobile-header">
+					<button class="hamburger-btn" aria-label="Toggle menu" @click="toggleMobileSidebar">
+						<svg viewBox="0 0 24 24">
+							<rect x="3" y="5" width="18" height="2" rx="1" />
+							<rect x="3" y="11" width="18" height="2" rx="1" />
+							<rect x="3" y="17" width="18" height="2" rx="1" />
+						</svg>
+					</button>
+					<span class="mobile-title">Deejey</span>
+				</div>
+				<div class="dj-body">
+					<div class="content-container">
+						<DeezerWarning />
+						<TheContent />
+					</div>
+					<TheSidePanel />
+				</div>
+			</div>
+
+			<TheDownloadBar />
+		</div>
+
+		<BaseLoadingPlaceholder
+			:text="loadingText"
+			:hidden="isSocketConnected"
+			additional-classes="absolute top-0 left-0 w-screen h-screen bg-black bg-opacity-50 z-50"
+		/>
+
+		<TheTrackPreview />
+		<TheQualityModal />
+		<TheNowPlaying />
+		<TheEqualizer />
+
+		<TheContextMenu />
+	</div>
+</template>
+
+<style>
+.app-container {
+	display: flex;
+	height: 100vh;
+	height: 100dvh;
+	overflow: hidden;
+}
+
+.dj-main {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	background: var(--main-background);
+}
+
+.dj-body {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	position: relative;
+}
+
+.content-container {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	overflow-x: hidden;
+}
+
+.mobile-header {
+	display: none;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 10px;
+	border-bottom: 1px solid var(--hairline);
+}
+.mobile-title {
+	font-weight: 700;
+	font-size: 17px;
+}
+
+.hamburger-btn {
+	width: 40px;
+	height: 40px;
+	padding: 8px;
+	border: none;
+	background: transparent;
+	border-radius: 10px;
+	cursor: pointer;
+	flex-shrink: 0;
+}
+
+.hamburger-btn svg {
+	width: 24px;
+	height: 24px;
+	fill: var(--foreground);
+}
+
+@media (max-width: 767px) {
+	.mobile-header {
+		display: flex;
+	}
+	.content-container {
+		padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+	}
+}
+</style>
