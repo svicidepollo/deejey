@@ -137,7 +137,7 @@ async function removeUser(u: DeejeyUser) {
 				<div v-for="u in users" :key="u.id" class="dj-user">
 					<div class="dj-avatar dj-avatar--sm">{{ u.username.slice(0, 1).toUpperCase() }}</div>
 					<div class="dj-user__meta">
-						<div>
+						<div class="dj-user__name">
 							<b>{{ u.username }}</b>
 							<span v-if="u.role === 'master'" class="dj-pill">Master</span>
 							<span v-if="u.id === auth.user?.id" class="dj-pill dj-pill--dim">You</span>
@@ -166,15 +166,45 @@ async function removeUser(u: DeejeyUser) {
 <style>
 .dj-accounts {
 	max-width: 820px;
+	line-height: 1.4;
+}
+.dj-accounts .dj-card {
+	box-sizing: border-box;
+	max-width: 100%;
+}
+.dj-accounts .dj-card__title {
+	line-height: 1.3;
+	margin: 0 0 14px;
+}
+.dj-accounts .dj-meta {
+	display: block;
+	margin-top: 3px;
+	font-size: 12px;
+	line-height: 1.4;
+	color: var(--text-secondary);
 }
 .dj-me {
 	display: flex;
 	align-items: center;
 	gap: 14px;
 }
+.dj-me > div:nth-child(2) {
+	min-width: 0;
+}
 .dj-me__name {
 	font-size: 18px;
 	font-weight: 700;
+	line-height: 1.25;
+}
+.dj-user__name {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px;
+	line-height: 1.3;
+}
+.dj-user__name b {
+	font-size: 14px;
 }
 .dj-avatar {
 	width: 48px;
@@ -206,6 +236,9 @@ async function removeUser(u: DeejeyUser) {
 	margin: 0;
 }
 .dj-input {
+	box-sizing: border-box;
+	width: 100%;
+	min-width: 0;
 	height: 34px;
 	padding: 0 11px;
 	border-radius: 8px;
@@ -246,12 +279,16 @@ async function removeUser(u: DeejeyUser) {
 .dj-inline {
 	display: flex;
 	gap: 6px;
-	margin-top: 6px;
+	margin-top: 8px;
+}
+.dj-inline .dj-input {
+	width: auto;
+	flex: 1;
 }
 .dj-pill {
 	display: inline-block;
-	margin-left: 6px;
 	padding: 1px 7px;
+	line-height: 16px;
 	border-radius: 999px;
 	background: var(--accent);
 	color: #fff;

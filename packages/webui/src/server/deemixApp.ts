@@ -181,11 +181,15 @@ export class DeemixApp {
 		return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
 	}
 
-	getSettings() {
+	/** Pass `includeSecrets: false` for non-master accounts: Spotify credentials are blanked */
+	getSettings(includeSecrets = true) {
+		const spotifySettings = this.plugins.spotify.getSettings();
 		return {
 			settings: this.settings,
 			defaultSettings,
-			spotifySettings: this.plugins.spotify.getSettings(),
+			spotifySettings: includeSecrets
+				? spotifySettings
+				: { clientId: "", clientSecret: "", fallbackSearch: !!spotifySettings?.fallbackSearch },
 		};
 	}
 

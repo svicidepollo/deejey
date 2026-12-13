@@ -1,6 +1,6 @@
 const tr = {
 	globals: {
-		welcome: `Deemix'e hoş geldin.`,
+		welcome: `Deejey'e hoş geldin.`,
 		back: `geri`,
 		loading: `yükleniyor`,
 		download: "İndir {thing}",

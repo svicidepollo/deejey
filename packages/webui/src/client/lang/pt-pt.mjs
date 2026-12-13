@@ -1,6 +1,6 @@
 const pt = {
 	globals: {
-		welcome: "Bem-vindo ao deemix",
+		welcome: "Bem-vindo ao Deejey",
 		back: "voltar",
 		loading: "A carregar",
 		download: "Transferir {thing}",

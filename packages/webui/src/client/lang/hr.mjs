@@ -1,6 +1,6 @@
 const hr = {
 	globals: {
-		welcome: "Dobrodošli u deemix",
+		welcome: "Dobrodošli u Deejey",
 		back: "nazad",
 		loading: "učitavanje",
 		download: "Preuzmi {thing}",

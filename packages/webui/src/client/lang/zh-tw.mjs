@@ -1,6 +1,6 @@
 const zh_tw = {
 	globals: {
-		welcome: "歡迎使用 deemix",
+		welcome: "歡迎使用 Deejey",
 		back: "返回",
 		loading: "載入中",
 		download: "下載 {thing}",

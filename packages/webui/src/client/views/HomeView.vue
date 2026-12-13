@@ -2,6 +2,7 @@
 import CoverContainer from "@/components/globals/CoverContainer.vue";
 import { getHomeData } from "@/data/home";
 import { pinia } from "@/stores";
+import { useAuthStore } from "@/stores/auth";
 import { useLoginStore } from "@/stores/login";
 import { sendAddToQueue } from "@/utils/downloads";
 import { computed, onMounted, ref } from "vue";
@@ -15,6 +16,7 @@ const playlists = ref([]);
 const albums = ref([]);
 
 const isLoggedIn = computed(() => loginStore.isLoggedIn);
+const isMaster = computed(() => useAuthStore(pinia).isMaster);
 
 function addToQueue(e) {
 	sendAddToQueue(e.currentTarget.dataset.link);
@@ -45,8 +47,12 @@ onMounted(async () => {
 			ref="notLogged"
 			class="border-grayscale-500 border-0 border-t border-solid py-6"
 		>
-			<p id="home_not_logged_text" class="mb-4">{{ t("home.needTologin") }}</p>
+			<p v-if="!isMaster" id="home_not_logged_text" class="mb-4">
+				Deezer isn't connected yet. Ask the master account to sign in to Deezer in Settings.
+			</p>
+			<p v-else id="home_not_logged_text" class="mb-4">{{ t("home.needTologin") }}</p>
 			<router-link
+				v-if="isMaster"
 				v-slot="{ navigate }"
 				custom
 				name="button"

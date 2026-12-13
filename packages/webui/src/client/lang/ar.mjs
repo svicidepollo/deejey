@@ -1,6 +1,6 @@
 const ar = {
 	globals: {
-		welcome: "مرحبأ بك في ديمكس",
+		welcome: "مرحبأ بك في Deejey",
 		back: "رجوع",
 		loading: "جار التحميل",
 		download: "تحميل {thing}",

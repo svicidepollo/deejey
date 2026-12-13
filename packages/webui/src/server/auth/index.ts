@@ -10,6 +10,8 @@ const api = (path: string) => `*/api${path}`;
 /** API calls that work without being signed in */
 const PUBLIC_API = /\/api\/auth\/(status|login|setup)\/?$/;
 const API_PATH = /\/api(\/|$)/;
+/** Deezer login and server-wide download settings: master account only */
+const MASTER_ONLY_API = /\/api\/(loginArl|logout|changeAccount|saveSettings)\/?$/;
 
 /* ----- simple brute-force protection: 8 failures per IP+username → 15 min lock ----- */
 const MAX_FAILURES = 8;
@@ -92,6 +94,9 @@ export function registerAuth(app: Application, users: UserStore, hooks: AuthHook
 		const user = users.userForToken(req.cookies?.[SESSION_COOKIE]);
 		if (!user) return res.status(401).send({ error: "Not signed in" });
 		(req as any).deejeyUser = user;
+		if (MASTER_ONLY_API.test(req.path) && user.role !== "master") {
+			return res.status(403).send({ error: "Only the master account can do that" });
+		}
 		next();
 	});
 

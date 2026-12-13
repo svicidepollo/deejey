@@ -1,6 +1,6 @@
 const gr = {
 	globals: {
-		welcome: "Καλωσόρισες στο deemix",
+		welcome: "Καλωσόρισες στο Deejey",
 		back: "Πίσω",
 		loading: "φόρτωση",
 		download: "Λήψη {thing}",

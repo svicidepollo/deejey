@@ -3,6 +3,8 @@ export interface NavItem {
 	routerName: string;
 	icon: string;
 	label: string;
+	/** Only shown to the master account */
+	masterOnly?: boolean;
 }
 
 export interface NavSection {
@@ -27,13 +29,13 @@ export const navSections: NavSection[] = [
 			{ name: "artists", routerName: "Library Artists", icon: "mic_external_on", label: "Artists" },
 			{ name: "albums", routerName: "Library Albums", icon: "album", label: "Albums" },
 			{ name: "songs", routerName: "Library Songs", icon: "music_note", label: "Songs" },
-			{ name: "duplicates", routerName: "Library Duplicates", icon: "content_copy", label: "Duplicates" },
+			{ name: "duplicates", routerName: "Library Duplicates", icon: "content_copy", label: "Duplicates", masterOnly: true },
 		],
 	},
 	{
 		title: "App",
 		items: [
-			{ name: "library-settings", routerName: "Library Settings", icon: "library_music", label: "Library Folders" },
+			{ name: "library-settings", routerName: "Library Settings", icon: "library_music", label: "Library Folders", masterOnly: true },
 			{ name: "settings", routerName: "Settings", icon: "settings", label: "Settings" },
 			{ name: "accounts", routerName: "Accounts", icon: "manage_accounts", label: "Accounts" },
 			{ name: "about", routerName: "About", icon: "info", label: "About" },

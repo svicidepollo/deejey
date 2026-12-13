@@ -1,6 +1,6 @@
 const fr = {
 	globals: {
-		welcome: "Bienvenue dans deemix",
+		welcome: "Bienvenue dans Deejey",
 		back: "retour",
 		loading: "chargement en cours",
 		download: "Télécharger {thing}",

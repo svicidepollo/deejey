@@ -1,4 +1,5 @@
 import { Deezer } from "deezer-sdk";
+import { currentUser } from "@/auth/index.js";
 import { sessionDZ } from "@/deemixApp.js";
 import { logger } from "@/helpers/logger.js";
 import { getLoginCredentials } from "@/helpers/loginStorage.js";
@@ -34,17 +35,32 @@ const handler: ApiHandler["handler"] = async (req, res) => {
 		};
 	}
 
+	const isMaster = currentUser(req)?.role === "master";
+
+	// One shared Deezer login: sign this browser's Deezer session in on the
+	// server with the saved ARL, so the ARL itself never reaches the browser.
+	if (!dz.loggedIn) {
+		const saved = isSingleUser ? getLoginCredentials() : null;
+		if (saved?.arl) {
+			try {
+				if (await dz.loginViaArl(saved.arl)) deemix.startQueue(dz);
+			} catch (e) {
+				logger.error(e);
+			}
+		}
+	}
+
 	const result = <any>{
 		update,
 		autologin: !dz.loggedIn,
 		currentUser: dz.currentUser,
 		deezerAvailable: await deemix.isDeezerAvailable(),
 		spotifyEnabled: deemix.plugins.spotify.enabled,
-		settingsData: deemix.getSettings(),
+		settingsData: deemix.getSettings(isMaster),
 	};
 
-	if (isSingleUser && result.autologin)
-		result.singleUser = getLoginCredentials();
+	// Only the master's Settings page shows (and can copy) the saved ARL
+	if (isSingleUser && isMaster) result.singleUser = getLoginCredentials();
 
 	if (result.settingsData.settings.autoCheckForUpdates)
 		result.checkForUpdates = true;

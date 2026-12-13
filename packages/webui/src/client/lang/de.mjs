@@ -1,6 +1,6 @@
 const de = {
 	globals: {
-		welcome: "Willkommen bei deemix",
+		welcome: "Willkommen bei Deejey",
 		back: "Zurück",
 		loading: "Lädt",
 		download: "{thing} herunterladen",

@@ -42,7 +42,8 @@ export const useLoginStore = defineStore("login", {
 		clientMode: false,
 	}),
 	getters: {
-		isLoggedIn: (state) => !!state.arl,
+		// Members never see the ARL: the server signs them in, so a Deezer user id also counts
+		isLoggedIn: (state) => !!state.arl || !!state.user?.id,
 		isLoggedWithSpotify: (state) =>
 			!!state.spotifyUser.id && state.spotifyStatus === "enabled",
 	},
@@ -59,9 +60,9 @@ export const useLoginStore = defineStore("login", {
 			this.$reset();
 		},
 		setARL(arl: string, saveOnLocalStorage: boolean = true) {
-			this.arl = arl;
+			this.arl = arl || "";
 
-			if (saveOnLocalStorage) {
+			if (saveOnLocalStorage && arl) {
 				localStorage.setItem("arl", arl);
 			}
 		},

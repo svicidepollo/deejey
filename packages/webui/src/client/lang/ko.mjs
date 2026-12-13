@@ -1,6 +1,6 @@
 const ko = {
 	globals: {
-		welcome: "Deemix에 오신 것을 환영합니다",
+		welcome: "Deejey에 오신 것을 환영합니다",
 		back: "뒤로",
 		loading: "불러오는 중",
 		download: "{thing} 다운로드",

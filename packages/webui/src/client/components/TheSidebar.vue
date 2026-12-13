@@ -18,6 +18,9 @@ const auth = useAuthStore(pinia);
 const updateAvailable = computed(() => appInfoStore.updateAvailable);
 const isMobileSidebarOpen = computed(() => appInfoStore.isMobileSidebarOpen);
 const isSlim = computed(() => appInfoStore.hasSlimSidebar);
+const visibleSections = computed(() =>
+	navSections.map((s) => ({ ...s, items: s.items.filter((i) => !i.masterOnly || auth.isMaster) }))
+);
 
 // In slim mode the search field is hidden; the search icon temporarily widens the sidebar.
 const peek = ref(false);
@@ -62,7 +65,7 @@ function closeSidebar() {
 		<TheSearchBar v-show="!isSlim || peek" />
 
 		<nav class="dj-nav">
-			<section v-for="section in navSections" :key="section.title" class="dj-nav__section">
+			<section v-for="section in visibleSections" :key="section.title" class="dj-nav__section">
 				<h4 class="dj-nav__title dj-slim-hide">{{ section.title }}</h4>
 				<router-link
 					v-for="link in section.items"

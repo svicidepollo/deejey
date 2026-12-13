@@ -1,6 +1,6 @@
 const pt_br = {
 	globals: {
-		welcome: "bem-vindo ao deemix",
+		welcome: "bem-vindo ao Deejey",
 		back: "voltar",
 		loading: "carregando",
 		download: "Baixar {thing}",

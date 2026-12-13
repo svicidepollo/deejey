@@ -138,11 +138,13 @@ const wss: WebSocketServer = new WebSocketServer({
 		const user = userForUpgrade(users, info.req);
 		if (!user) return done(false, 401, "Not signed in");
 		(info.req as any).deejeyUserId = user.id;
+		(info.req as any).deejeyRole = user.role;
 		done(true);
 	},
 });
 wss.on("connection", (ws, req) => {
 	(ws as any).deejeyUserId = (req as any).deejeyUserId;
+	(ws as any).deejeyRole = (req as any).deejeyRole;
 });
 
 if (process.env.NODE_ENV === "production") {

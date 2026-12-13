@@ -1,6 +1,6 @@
 const fil = {
 	globals: {
-		welcome: "Welcome sa deemix",
+		welcome: "Welcome sa Deejey",
 		back: "bumalik",
 		loading: "kumakarga",
 		download: "I-download {thing}",

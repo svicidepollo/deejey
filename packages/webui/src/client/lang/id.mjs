@@ -1,6 +1,6 @@
 const id = {
 	globals: {
-		welcome: "Selamat datang di deemix",
+		welcome: "Selamat datang di Deejey",
 		back: "kembali",
 		loading: "memuat",
 		download: "Mengunduh {thing}",

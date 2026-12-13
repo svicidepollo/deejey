@@ -1,6 +1,6 @@
 const vi = {
 	globals: {
-		welcome: "Chào mừng đến với deemix",
+		welcome: "Chào mừng đến với Deejey",
 		back: "trở lại",
 		loading: "đang tải",
 		download: "Tải xuống {thing}",

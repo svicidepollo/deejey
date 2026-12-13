@@ -5,6 +5,7 @@ import { trackTemplateVariables } from "@/data/file-templates";
 import { getSettingsData } from "@/data/settings";
 import { pinia } from "@/stores";
 import { useAppInfoStore } from "@/stores/appInfo";
+import { useAuthStore } from "@/stores/auth";
 import { useLoginStore } from "@/stores/login";
 import { fetchData, postToServer } from "@/utils/api-utils";
 import { flags } from "@/utils/flags";
@@ -16,6 +17,10 @@ import { useI18n } from "vue-i18n";
 
 const loginStore = useLoginStore(pinia);
 const appInfoStore = useAppInfoStore(pinia);
+const authStore = useAuthStore(pinia);
+// Deezer login and download settings are shared by the whole server,
+// so only the master account sees them. Members keep language + appearance.
+const isMaster = computed(() => authStore.isMaster);
 
 const { t, locale, availableLocales } = useI18n();
 
@@ -267,7 +272,7 @@ function initSettings(settings, credentials) {
 function updateSettings(data) {
 	const { settings: newSettings, spotifySettings: newCredentials } = data;
 	loadSettings(newSettings);
-	loadCredentials(newCredentials);
+	if (newCredentials) loadCredentials(newCredentials);
 
 	toast(t("settings.toasts.update"), "settings");
 
@@ -297,7 +302,7 @@ function canDownload(bitrate: number) {
 	<div class="fixed-footer">
 		<h1 class="mb-8 text-5xl">{{ t("settings.title") }}</h1>
 
-		<div class="settings-group">
+		<div v-if="isMaster" class="settings-group">
 			<h3 class="settings-group__header">
 				<i class="material-icons">person</i>{{ t("settings.login.title") }}
 			</h3>
@@ -430,6 +435,11 @@ function canDownload(bitrate: number) {
 			</label>
 		</BaseAccordion>
 
+		<p v-if="!isMaster" class="dj-settings-note">
+			Download, tagging and Deezer settings are managed by the master account.
+		</p>
+
+		<template v-if="isMaster">
 		<BaseAccordion class="settings-group">
 			<template #title>
 				<h3 class="settings-group__header">
@@ -1333,8 +1343,9 @@ function canDownload(bitrate: number) {
 				}}</span>
 			</label>
 		</BaseAccordion>
+		</template>
 
-		<footer class="bg-background-main">
+		<footer v-if="isMaster" class="bg-background-main">
 			<button class="btn btn-primary mr-2" @click="resetToDefault">
 				{{ t("settings.reset") }}
 			</button>
@@ -1346,6 +1357,12 @@ function canDownload(bitrate: number) {
 </template>
 
 <style scoped>
+.dj-settings-note {
+	margin-top: 1.5rem;
+	font-size: 0.875rem;
+	color: var(--text-secondary);
+}
+
 #logged_in_info {
 	display: grid;
 	align-items: center;

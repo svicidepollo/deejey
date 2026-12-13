@@ -1,6 +1,6 @@
 const ru = {
 	globals: {
-		welcome: "Добро пожаловать в deemix",
+		welcome: "Добро пожаловать в Deejey",
 		back: "назад",
 		loading: "загрузка",
 		download: "Скачать {thing}",

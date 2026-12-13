@@ -1,3 +1,5 @@
+import { pinia } from "@/stores";
+import { useAuthStore } from "@/stores/auth";
 import { fetchData } from "@/utils/api-utils";
 import { emitter } from "@/utils/emitter";
 import {
@@ -167,13 +169,13 @@ const routes: RouteRecordRaw[] = [
 		path: "/library/duplicates",
 		name: "Library Duplicates",
 		component: LibraryDuplicates,
-		meta: { notKeepAlive: true },
+		meta: { notKeepAlive: true, masterOnly: true },
 	},
 	{
 		path: "/library/settings",
 		name: "Library Settings",
 		component: LibrarySettings,
-		meta: { notKeepAlive: true },
+		meta: { notKeepAlive: true, masterOnly: true },
 	},
 	// 404 client side
 	{
@@ -191,6 +193,10 @@ const router = createRouter({
 });
 
 router.beforeEach((to, _, next) => {
+	if (to.meta.masterOnly && !useAuthStore(pinia).isMaster) {
+		return next({ name: "Home" });
+	}
+
 	if (to.name && to.name !== "Home") {
 		document.title = to.name.toString().replace(/^Library /, "") + " · Deejey";
 	} else {

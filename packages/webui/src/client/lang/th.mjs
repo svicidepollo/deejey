@@ -1,6 +1,6 @@
 const th = {
 	globals: {
-		welcome: "ยินดีต้อนรับสู่ deemix",
+		welcome: "ยินดีต้อนรับสู่ Deejey",
 		back: "กลับ",
 		loading: "กำลังโหลด",
 		download: "ดาวน์โหลด {thing}",
