@@ -36,6 +36,7 @@
 
 **Works on phones**
 - Bottom tab bar, a mini-player with a full-screen Now Playing, one tap to play, and a **⋯** menu on every song (Play Next, Add to Queue, Love, Add to Playlist, Go to Album/Artist, Download, Get Info, Delete).
+- On phones and tablets, the lyrics button in Now Playing swaps the artwork for full-screen, time-synced lyrics while the controls stay in place (tap the small cover to get the artwork back).
 - Album, playlist, artist and search pages are laid out for small screens: tap a song to play it, or the **⋯** button for everything else.
 - Playback works in mobile browsers (iOS Safari included). The first tap anywhere in the app unlocks audio, so later songs (next in queue, Continue Playing, playlists) start reliably. If a song can't play, a message says why instead of failing silently. Previews are streamed through Deejey with seeking support, and on phones the equalizer only takes over the audio while it's turned on, so the phone's silent switch and lock screen behave normally.
 

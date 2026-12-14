@@ -6,17 +6,33 @@ import DjSlider from "@/components/player/DjSlider.vue";
 import { useMeStore } from "@/stores/me";
 import { usePlayerStore } from "@/stores/player";
 import { formatTime } from "@/utils/format";
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, ref } from "vue";
 
 const player = usePlayerStore();
 const me = useMeStore();
-const showLyrics = ref(localStorage.getItem("deejey-np-lyrics") !== "false");
 const cur = computed(() => player.current);
 const bg = computed(() => cur.value?.coverLarge ?? cur.value?.cover ?? "");
 
+// Phones and portrait tablets show the lyrics in place of the artwork; wider screens beside it.
+const phoneQuery = window.matchMedia("(max-width: 900px)");
+const isPhone = ref(phoneQuery.matches);
+const onPhoneChange = (e: MediaQueryListEvent) => (isPhone.value = e.matches);
+phoneQuery.addEventListener("change", onPhoneChange);
+onBeforeUnmount(() => phoneQuery.removeEventListener("change", onPhoneChange));
+
+// remembered separately: side-by-side lyrics default on, phone lyrics default off
+const wideLyrics = ref(localStorage.getItem("deejey-np-lyrics") !== "false");
+const phoneLyrics = ref(localStorage.getItem("deejey-np-lyrics-phone") === "true");
+const showLyrics = computed(() => (isPhone.value ? phoneLyrics.value : wideLyrics.value));
+
 function toggleLyrics() {
-	showLyrics.value = !showLyrics.value;
-	localStorage.setItem("deejey-np-lyrics", String(showLyrics.value));
+	if (isPhone.value) {
+		phoneLyrics.value = !phoneLyrics.value;
+		localStorage.setItem("deejey-np-lyrics-phone", String(phoneLyrics.value));
+	} else {
+		wideLyrics.value = !wideLyrics.value;
+		localStorage.setItem("deejey-np-lyrics", String(wideLyrics.value));
+	}
 }
 function openQueue() {
 	player.openNowPlaying(false);
@@ -37,16 +53,40 @@ function openQueue() {
 				<DjIcon name="chevronDown" :size="26" />
 			</button>
 
-			<div class="dj-np__layout" :class="{ 'no-lyrics': !showLyrics }">
-				<section class="dj-np__left">
+			<div class="dj-np__layout" :class="{ 'no-lyrics': !showLyrics || isPhone }">
+				<section class="dj-np__left" :class="{ 'is-lyrics': isPhone && showLyrics }">
+					<!-- phone + lyrics: a compact song row, then the lyrics where the artwork was -->
+					<template v-if="isPhone && showLyrics">
+						<div class="dj-np__head">
+							<button class="dj-np__thumb" title="Show artwork" @click="toggleLyrics">
+								<DjArtwork :src="cur.cover ?? cur.coverLarge" radius="6px" :lazy="false" />
+							</button>
+							<div class="dj-np__text">
+								<h2 class="truncate">{{ cur.title }}</h2>
+								<p class="truncate">{{ cur.artist }}</p>
+							</div>
+							<button
+								class="dj-npbtn dj-npbtn--sm"
+								:class="{ on: me.isLoved(cur.key) }"
+								:title="me.isLoved(cur.key) ? 'Remove from Loved Songs' : 'Love'"
+								@click="me.toggleLove(cur)"
+							>
+								<i class="material-icons" style="font-size: 22px">{{ me.isLoved(cur.key) ? "favorite" : "favorite_border" }}</i>
+							</button>
+						</div>
+						<div class="dj-np__mlyrics">
+							<DjLyrics variant="full" />
+						</div>
+					</template>
 					<DjArtwork
+						v-else
 						:src="cur.coverLarge ?? cur.cover"
 						radius="12px"
 						:lazy="false"
 						class="dj-np__art"
 						:class="{ 'is-paused': !player.isPlaying }"
 					/>
-					<div class="dj-np__info">
+					<div v-if="!(isPhone && showLyrics)" class="dj-np__info">
 						<div class="dj-np__text">
 							<h2 class="truncate">{{ cur.title }}</h2>
 							<p class="truncate">{{ cur.artist }}<template v-if="cur.album"> — {{ cur.album }}</template></p>
@@ -118,7 +158,7 @@ function openQueue() {
 					</div>
 				</section>
 
-				<section v-if="showLyrics" class="dj-np__right">
+				<section v-if="showLyrics && !isPhone" class="dj-np__right">
 					<DjLyrics variant="full" />
 				</section>
 			</div>
@@ -347,20 +387,79 @@ function openQueue() {
 		height: 60vh;
 	}
 }
-@media (max-width: 767px) {
+/* phones and portrait tablets: one column that fits the screen, lyrics replace the artwork */
+@media (max-width: 900px) {
 	.dj-np {
 		height: 100dvh;
 	}
 	.dj-np__close {
 		top: calc(10px + env(safe-area-inset-top, 0px));
 	}
+	/* one full-height column: artwork (or lyrics) grows, controls stay at the bottom */
 	.dj-np__layout {
+		display: flex;
+		flex-direction: column;
 		padding: calc(52px + env(safe-area-inset-top, 0px)) 22px calc(20px + env(safe-area-inset-bottom, 0px));
-		align-items: start;
+		overflow: hidden;
 	}
 	.dj-np__left {
+		flex: 1;
+		min-height: 0;
 		max-width: min(420px, 100%);
+		margin: 0 auto;
 		gap: 14px;
+		justify-content: flex-end;
+		overflow-y: auto;
+		scrollbar-width: none;
+	}
+	.dj-np__left.is-lyrics {
+		justify-content: flex-start;
+		overflow: hidden;
+	}
+	.dj-np__head {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		flex-shrink: 0;
+	}
+	.dj-np__thumb {
+		width: 52px;
+		height: 52px;
+		flex-shrink: 0;
+		padding: 0;
+		border: 0;
+		background: none;
+		cursor: pointer;
+		border-radius: 6px;
+		box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+	}
+	.dj-np__thumb .dj-art {
+		width: 52px !important;
+		height: 52px !important;
+	}
+	.dj-np__head .dj-np__text h2 {
+		font-size: 17px;
+	}
+	.dj-np__head .dj-np__text p {
+		font-size: 14px;
+	}
+	.dj-np__mlyrics {
+		flex: 1;
+		min-height: 0;
+		margin: 0 -22px;
+	}
+	.dj-np__mlyrics .dj-lyrics--full {
+		padding: 0 22px;
+	}
+	.dj-np__mlyrics .dj-lyrics--full .dj-lyrics__line {
+		font-size: 25px;
+		margin-bottom: 20px;
+	}
+	.dj-np__mlyrics .dj-lyrics--full .dj-lyrics__plain {
+		font-size: 20px;
+	}
+	.dj-np__left > *:not(.dj-np__mlyrics) {
+		flex-shrink: 0;
 	}
 	.dj-np__art {
 		width: min(100%, 46vh);
@@ -382,6 +481,12 @@ function openQueue() {
 	}
 	.dj-np__right {
 		height: 55vh;
+	}
+}
+/* tablets and narrow desktop windows keep the volume slider */
+@media (min-width: 768px) and (max-width: 900px) and (hover: hover) {
+	.dj-np__volume {
+		display: flex;
 	}
 }
 </style>
