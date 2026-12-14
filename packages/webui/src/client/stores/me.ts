@@ -1,6 +1,6 @@
 import { pinia } from "@/stores";
 import type { PlayerTrack } from "@/stores/player";
-import { apiUrl, deezerCoverSize, libraryCoverUrl, libraryStreamUrl } from "@/utils/media-urls";
+import { apiUrl, deezerCoverSize, isLibraryCoverUrl, libraryCoverUrl, libraryStreamUrl } from "@/utils/media-urls";
 import { toast } from "@/utils/toasts";
 import { defineStore } from "pinia";
 
@@ -129,13 +129,16 @@ export function toSaved(t: PlayerTrack | SavedTrack): SavedTrack {
 /** A stored song -> something the player can play */
 export function savedToPlayer(t: SavedTrack): PlayerTrack {
 	if (t.libId) {
+		// a Deezer cover is kept; a library cover is rebuilt with a thumbnail size
+		const dzCover = t.cover && !isLibraryCoverUrl(t.cover) ? t.cover : undefined;
+		const libCover = t.libAlbumId ?? t.libId;
 		return {
 			...t,
 			key: `lib:${t.libId}`,
 			kind: "library",
 			src: libraryStreamUrl(t.libId),
-			cover: t.cover ?? libraryCoverUrl(t.libAlbumId ?? t.libId),
-			coverLarge: t.cover ? deezerCoverSize(t.cover, 1000) : libraryCoverUrl(t.libAlbumId ?? t.libId),
+			cover: dzCover ?? libraryCoverUrl(libCover, 160),
+			coverLarge: dzCover ? deezerCoverSize(dzCover, 1000) : libraryCoverUrl(libCover, "full"),
 		};
 	}
 	return {

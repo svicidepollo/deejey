@@ -4,13 +4,11 @@ import { logger } from "@/helpers/logger.js";
 import type { Application, Request, Response } from "express";
 import fs from "fs";
 import got from "got";
+import { sendCover } from "./covers.js";
 import type { Library } from "./library.js";
 import { getLyrics } from "./lyrics.js";
 
 const api = (path: string) => `*/api${path}`;
-
-const coverCache = new Map<string, { type: string; data: Buffer } | null>();
-const COVER_CACHE_MAX = 300;
 
 const PREVIEW_HOSTS = [/(^|\.)dzcdn\.net$/i, /(^|\.)deezer\.com$/i, /^p\.scdn\.co$/i];
 
@@ -150,31 +148,12 @@ export function registerLibraryApis(
 	});
 
 	app.get(api("/library/cover/:id"), async (req: Request, res: Response) => {
-		const id = String(req.params.id);
-		const track = library.tracks.get(id) ?? library.tracks.get(library.albums.get(id)?.coverTrackId ?? "");
-		if (!track) return res.status(404).end();
-
-		const folderCover = library.coverFileFor(track.id);
-		if (folderCover) return res.sendFile(folderCover, { dotfiles: "allow", maxAge: "1d" });
-
-		if (!coverCache.has(track.id)) {
-			let entry: { type: string; data: Buffer } | null = null;
-			try {
-				const { parseFile } = await import("music-metadata");
-				const meta = await parseFile(track.path, { duration: false });
-				const pic = meta.common.picture?.[0];
-				if (pic) entry = { type: pic.format || "image/jpeg", data: Buffer.from(pic.data) };
-			} catch {
-				/* ignore */
-			}
-			if (coverCache.size >= COVER_CACHE_MAX) coverCache.delete(coverCache.keys().next().value!);
-			coverCache.set(track.id, entry);
+		try {
+			await sendCover(library, req, res);
+		} catch (e: any) {
+			logger.warn(`Cover failed: ${e?.message ?? e}`);
+			if (!res.headersSent) res.status(500).end();
 		}
-		const cover = coverCache.get(track.id);
-		if (!cover) return res.status(404).end();
-		res.setHeader("Content-Type", cover.type.includes("/") ? cover.type : `image/${cover.type}`);
-		res.setHeader("Cache-Control", "public, max-age=86400");
-		res.end(cover.data);
 	});
 
 	/* ----- Deezer preview proxy (same-origin so the equalizer can process it) ----- */

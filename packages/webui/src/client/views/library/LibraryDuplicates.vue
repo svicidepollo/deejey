@@ -63,7 +63,7 @@ async function keepOnly(g: any[], keep: any) {
 				title="Show info"
 				@click="library.openInfo(t.id)"
 			>
-				<DjArtwork :src="libraryCoverUrl(t.albumId)" radius="4px" class="dj-dupe__art" />
+				<DjArtwork :src="libraryCoverUrl(t.albumId, 96)" radius="4px" class="dj-dupe__art" />
 				<div class="dj-dupe__meta">
 					<div class="truncate">
 						<b>{{ t.title }}</b> <span class="dj-dupe__dim">— {{ t.artist }}</span>

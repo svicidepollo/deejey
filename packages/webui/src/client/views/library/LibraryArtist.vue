@@ -44,7 +44,7 @@ async function playAlbum(id: string) {
 	<div v-if="notFound" class="dj-empty"><h2>Artist not found</h2></div>
 	<div v-else-if="artist">
 		<header class="dj-artist__head">
-			<DjArtwork :src="libraryCoverUrl(artist.coverTrackId)" round :lazy="false" class="dj-artist__art" />
+			<DjArtwork :src="libraryCoverUrl(artist.coverTrackId, 640)" round :lazy="false" class="dj-artist__art" />
 			<div>
 				<h1 class="dj-page-title" style="margin: 0 0 6px !important">{{ artist.name }}</h1>
 				<p class="dj-meta" style="margin: 0 0 14px">

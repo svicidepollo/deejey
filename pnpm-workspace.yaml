@@ -9,6 +9,8 @@ allowBuilds:
   electron-winstaller: true
   esbuild: true
   fs-xattr: true
+  # sharp uses its prebuilt @img/sharp-* binaries; its script only compiles from source
+  sharp: false
   macos-alias: true
   utf-8-validate: true
   vue-demi: true

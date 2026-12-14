@@ -7,6 +7,7 @@ import {
 	apiUrl,
 	deezerCoverSize,
 	getJson,
+	isLibraryCoverUrl,
 	libraryCoverUrl,
 	libraryStreamUrl,
 	previewUrl,
@@ -102,8 +103,8 @@ export function fromLibraryTrack(t: any): PlayerTrack {
 		title: t.title,
 		artist: t.artist,
 		album: t.album,
-		cover: libraryCoverUrl(t.albumId ?? t.id),
-		coverLarge: libraryCoverUrl(t.albumId ?? t.id),
+		cover: libraryCoverUrl(t.albumId ?? t.id, 160),
+		coverLarge: libraryCoverUrl(t.albumId ?? t.id, "full"),
 		duration: t.duration,
 		libId: t.id,
 		libAlbumId: t.albumId,
@@ -168,11 +169,14 @@ function loadPersisted(): Partial<PlayerState> {
 		const saved = JSON.parse(localStorage.getItem(storageKey()) ?? "{}");
 		// Old saved previews pointed at expiring Deezer links: switch them to the by-id route
 		if (Array.isArray(saved.queue))
-			saved.queue = saved.queue.map((t: PlayerTrack) =>
-				t.kind === "preview" && t.deezerId && /^\d+$/.test(t.deezerId)
-					? { ...t, src: apiUrl(`preview/track/${t.deezerId}`) }
-					: t
-			);
+			saved.queue = saved.queue.map((t: PlayerTrack) => {
+				if (t.kind === "preview" && t.deezerId && /^\d+$/.test(t.deezerId))
+					return { ...t, src: apiUrl(`preview/track/${t.deezerId}`) };
+				// Older queues stored full-size library covers: use the small thumbnail
+				if (t.kind === "library" && isLibraryCoverUrl(t.cover) && !t.cover!.includes("?s="))
+					return { ...t, cover: libraryCoverUrl(t.libAlbumId ?? t.libId ?? "", 160) };
+				return t;
+			});
 		return saved;
 	} catch {
 		return {};

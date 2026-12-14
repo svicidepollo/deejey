@@ -4,7 +4,16 @@ export const apiUrl = (path: string) => `${base()}api/${path.replace(/^\//, "")}
 
 export const libraryStreamUrl = (id: string) => apiUrl(`library/stream/${id}`);
 
-export const libraryCoverUrl = (id: string) => apiUrl(`library/cover/${id}`);
+/**
+ * A library cover. The server resizes it once and keeps the thumbnail, so ask
+ * for about twice the size it's shown at: 96 (song rows), 160 (lists,
+ * mini-player), 320 (grid tiles), 640 (page headers), or "full" for the original.
+ */
+export const libraryCoverUrl = (id: string, size: 96 | 160 | 320 | 640 | "full" = 320) =>
+	apiUrl(`library/cover/${id}${size === "full" ? "" : `?s=${size}`}`);
+
+/** True for a library cover link (saved songs may hold one without a size) */
+export const isLibraryCoverUrl = (url?: string) => !!url && url.includes("/library/cover/");
 
 export const previewUrl = (url: string) => apiUrl(`preview?url=${encodeURIComponent(url)}`);
 

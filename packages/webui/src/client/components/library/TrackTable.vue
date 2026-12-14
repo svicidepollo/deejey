@@ -92,7 +92,7 @@ function sortArrow(k: SortKey) {
 			>
 				<div class="c-lead">
 					<template v-if="mode === 'songs'">
-						<DjArtwork :src="libraryCoverUrl(t.albumId)" radius="4px" class="dj-tt__art" />
+						<DjArtwork :src="libraryCoverUrl(t.albumId, 96)" radius="4px" class="dj-tt__art" />
 						<button class="dj-tt__play dj-tt__play--overlay" @click.stop="play(i)">
 							<DjIcon :name="isCurrent(t) && player.isPlaying ? 'pause' : 'play'" :size="14" />
 						</button>

@@ -56,7 +56,7 @@ function play(shuffle: boolean) {
 	<div v-if="notFound" class="dj-empty"><h2>Album not found</h2></div>
 	<div v-else-if="album" class="dj-album">
 		<header class="dj-album__head">
-			<DjArtwork :src="libraryCoverUrl(album.id)" radius="10px" :lazy="false" class="dj-album__art" />
+			<DjArtwork :src="libraryCoverUrl(album.id, 640)" radius="10px" :lazy="false" class="dj-album__art" />
 			<div class="dj-album__info">
 				<h1>{{ album.title }}</h1>
 				<router-link class="dj-album__artist" :to="{ name: 'Library Artist', params: { id: album.artistId } }">

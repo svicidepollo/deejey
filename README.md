@@ -17,6 +17,7 @@
 - Marks songs you own with **In Library** badges. Album pages show how much of the album you have ("7 of 12 songs already in your library") and a **Download Missing** button.
 - **Skips songs you already own when downloading.** This is on by default and you can turn it off in Library Settings.
 - Rescans automatically after downloads finish, and on a schedule you set.
+- Album art loads fast while scrolling: covers (the `cover.jpg` deemix saves, or the art embedded in the file) are resized once to small thumbnails and kept in `<config>/cache/covers`. You can delete that folder at any time; thumbnails are simply made again when needed.
 - Has a Duplicates view for songs that are in your library more than once. It marks the best-quality copy and has **Keep Only This**.
 - **Get Info** on any song (its button, or right-click the row) shows its file path, format, bitrate and other copies.
 - **Delete from Drive** works on any song, duplicate or whole album. It always asks first, and it permanently deletes the file (plus its `.lrc`, and any folder left with only artwork).
